@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 1 — Core Database & Crawler Engine
-- **Last Completed Task:** Task 1.1 — Custom DB Schema (`wp_osp_urls` & `wp_osp_jobs`)
-- **Current Task in Progress:** Task 1.2 — Create `src/Crawler/UrlDiscovery.php` (DOMDocument parser for `<a>`, `<img>`, `<link>`, `<script>`)
+- **Last Completed Task:** Task 1.2 — Create `src/Crawler/UrlDiscovery.php` (DOMDocument parser for `<a>`, `<img>`, `<link>`, `<script>`)
+- **Current Task in Progress:** Task 1.3 — Create `src/Crawler/CssAssetExtractor.php` (regex `url(...)` extractor for fonts/backgrounds)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -16,7 +16,7 @@
 ### Phase 1: Core Database & Crawler
 - [x] Task 0.1: Scaffold Composer, npm, and base plugin header
 - [x] Task 1.1: Create `src/Database/Schema.php` (`wp_osp_urls` and `wp_osp_jobs` tables via `dbDelta`)
-- [ ] Task 1.2: Create `src/Crawler/UrlDiscovery.php` (DOMDocument parser for `<a>`, `<img>`, `<link>`, `<script>`)
+- [x] Task 1.2: Create `src/Crawler/UrlDiscovery.php` (DOMDocument parser for `<a>`, `<img>`, `<link>`, `<script>`)
 - [ ] Task 1.3: Create `src/Crawler/CssAssetExtractor.php` (regex `url(...)` extractor for fonts/backgrounds)
 - [ ] Task 1.4: Create `src/Crawler/UrlRewriter.php` (relative/absolute path rewriting & WP head bloat stripper)
 - [ ] Task 1.5: Create `src/Crawler/QueueWorker.php` (Action Scheduler batch processor + SHA-256 incremental hash check)
@@ -32,5 +32,5 @@
 - [ ] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 
 ## Handoff Notes for Next Agent
-1. Implement `src/Crawler/UrlDiscovery.php`. Use `DOMDocument` to parse HTML and extract URLs from `<a href>`, `<img src>`, `<link href>`, `<script src>` (and consider common asset tags as needed) while staying consistent with project coding standards.
+1. Implement `src/Crawler/CssAssetExtractor.php`. Use regex to extract `url(...)` references from CSS content (e.g., fonts, background images) and resolve them against the base URL.
 2. Verify PHP syntax with `php -l` after adding new PHP files, then update ledger and commit.
