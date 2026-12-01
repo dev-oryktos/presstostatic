@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
-- **Last Completed Task:** Task 4.1 — Updated `src/Crawler/UrlDiscovery.php` `resolve_url()` to strictly reject external hosts, protocol-relative/absolute URLs with non-matching hosts, `mailto:`, `tel:`, `javascript:`, `#` fragments, and WP system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while allowing valid static assets and internal pages. Verified with `php -l`.
-- **Current Task in Progress:** None
+- **Last Completed Task:** Task 4.2 — Verified `src/Crawler/QueueWorker.php` recursive discovery and queuing via `UrlDiscovery`, with batching up to 500 URLs until zero pending rows remain. Verified with `php -l`.
+- **Current Task in Progress:** Task 4.3 — Verify `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensure `crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`.
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -33,11 +33,10 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Updated `src/Crawler/UrlDiscovery.php` to strictly reject external hosts, protocol-relative or absolute URLs pointing outside base host, `mailto:`, `tel:`, `javascript:`, `#` fragments, and WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while keeping valid static assets and internal pages.
-2. Verified syntax of `src/Crawler/UrlDiscovery.php` with `php -l`.
-3. Ready for Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs).
+1. Verified `src/Crawler/QueueWorker.php` recursive crawling and batching up to 500 URLs.
+2. Ready for Task 4.3: Verify `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensure `crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`. Verify with `php -l`.
 
 ### Phase 4: Production Hardening & Bug Fixes
 - [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
-- [ ] Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs). Verify with `php -l`.
+- [x] Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs). Verify with `php -l`.
 - [ ] Task 4.3: Verify `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensure `crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`. Verify with `php -l`.
