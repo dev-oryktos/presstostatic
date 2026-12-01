@@ -65,3 +65,13 @@
   - `PRIVACY.md`: Clear privacy & data handling disclosure explaining that Open Static Press runs 100% locally on the user's WordPress server, stores API tokens in WordPress options, and transmits files only to the user's explicitly configured GitHub/Cloudflare/Netlify endpoints (zero third-party telemetry or tracking).
   - `SECURITY.md` & `CONTRIBUTING.md` & `LICENSE` (GPL-2.0-or-later, standard for WordPress plugins).
 - [ ] Task 6.3: Create a standard WordPress `readme.txt` in the plugin root (formatted to WordPress.org Plugin Directory standards with `=== Open Static Press ===`, `Contributors`, `Requires at least`, `Tested up to`, `Requires PHP`, `Stable tag`, `License: GPLv2 or later`, `== Description ==`, `== Installation ==`, `== Frequently Asked Questions ==`, and `== Changelog ==`).
+
+### Phase 7: Fix Cloudflare Pages Direct Upload & Rebrand to StaticPress
+- [ ] Task 7.1: Rewrite `src/Deployers/CloudflareDeployer.php` to use the official Cloudflare Pages Direct Upload API flow:
+  1. Ensure project exists via `GET /client/v4/accounts/{account_id}/pages/projects/{project_name}` (if 404, auto-create it via `POST /client/v4/accounts/{account_id}/pages/projects` with `{"name": project_name, "production_branch": "main"}`).
+  2. Obtain upload JWT via `GET /client/v4/accounts/{account_id}/pages/projects/{project_name}/upload-token` using the user's Bearer API Token.
+  3. Upload all files via `POST https://api.cloudflare.com/client/v4/pages/assets/upload` with `Authorization: Bearer {jwt}` and JSON array `[{"key": sha256_or_blake2b_hex_32, "value": base64_encode(content), "metadata": {"contentType": mime}, "base64": true}]`, then register hashes via `POST https://api.cloudflare.com/client/v4/pages/assets/upsert-hashes`.
+  4. Finalize deployment via `POST /client/v4/accounts/{account_id}/pages/projects/{project_name}/deployments` with multipart/form-data field `manifest` containing JSON `{"/index.html": hash, ...}` and return `['success' => true, 'url' => $result['url'] ?? "https://{$project_name}.pages.dev"]`.
+  Verify with `php -l`.
+- [ ] Task 7.2: Update `src/Admin/RestController.php` (`deploy_site()`) so `url` from `$deploy_result['url']` is returned in the JSON response (`'live_url' => $deploy_result['url'] ?? ''`) and included in `message`, and HTTP 400 is returned when `$result` is `false` so `apiFetch` catches and displays errors clearly. Verify with `php -l`.
+- [ ] Task 7.3: Rebrand `src/Admin/AdminMenu.php`, `src/Admin/ui/App.js`, `README.md`, `DEPLOYMENT_GUIDE.md`, `PRIVACY.md`, `SECURITY.md`, `CONTRIBUTING.md`, and `readme.txt` to **StaticPress** (`staticpress`), add a clickable **"Open Live Site ↗"** button in `App.js` when `live_url` is returned, and run `npm run build`.
