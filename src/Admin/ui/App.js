@@ -21,7 +21,6 @@ export default function App() {
     const [message, setMessage] = useState('');
     const [downloadUrl, setDownloadUrl] = useState('');
     const [liveUrl, setLiveUrl] = useState('');
-    const [liveUrl, setLiveUrl] = useState('');
 
     const fetchStatus = () => {
         apiFetch({ path: '/open-static-press/v1/status' })
@@ -135,23 +134,20 @@ export default function App() {
             {message && (
                 <div className="notice notice-info inline" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <p style={{ margin: '10px 0' }}>{message}</p>
-                    {downloadUrl && (
-                        <p style={{ margin: '10px 0' }}>
-                            <a href={downloadUrl} download className="button button-primary">
-                                Download ZIP
-                            </a>
+                                            {(downloadUrl || liveUrl) && (
+                            <p style={{ margin: '10px 0' }}>
+                                {downloadUrl && (
+                                    <a href={downloadUrl} download className="button button-primary">
+                                        Download ZIP
+                                    </a>
+                                )}
+                                {liveUrl && (
+                                    <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="button button-primary" style={{ marginLeft: '8px' }}>
+                                        Open Live Site ↗
+                                    </a>
+                                )}
+                            </p>
                         )}
-                        {liveUrl && (
-                            <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="button button-primary" style={{ marginLeft: '8px' }}>
-                                Open Live Site ↗
-                            </a>
-                        )}
-                        {liveUrl && (
-                            <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="button button-primary" style={{ marginLeft: '8px' }}>
-                                Open Live Site ↗
-                            </a>
-                        </p>
-                    )}
                 </div>
             )}
 
