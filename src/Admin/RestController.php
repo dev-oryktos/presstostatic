@@ -170,7 +170,19 @@ final class RestController {
 	public static function export_static( \WP_REST_Request $request ) {
 		try {
 			$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
-			if ( ! is_dir( $export_dir ) ) {
+			if ( is_dir( $export_dir ) ) {
+				$files = new \RecursiveIteratorIterator(
+					new \RecursiveDirectoryIterator( $export_dir, \RecursiveDirectoryIterator::SKIP_DOTS ),
+					\RecursiveIteratorIterator::CHILD_FIRST
+				);
+				foreach ( $files as $fileinfo ) {
+					if ( $fileinfo->isDir() ) {
+						rmdir( $fileinfo->getRealPath() );
+					} else {
+						unlink( $fileinfo->getRealPath() );
+					}
+				}
+			} else {
 				wp_mkdir_p( $export_dir );
 			}
 

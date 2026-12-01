@@ -134,15 +134,26 @@ final class QueueWorker {
 			$content_hash = hash( 'sha256', $body );
 
 			// Determine relative path for saving file
-			$parsed = parse_url( $row->url );
+			$home_url = home_url();
+			$relative_url = $row->url;
+			if ( str_starts_with( $relative_url, $home_url ) ) {
+				$relative_url = substr( $relative_url, strlen( $home_url ) );
+			}
+			$parsed = parse_url( $relative_url );
 			$path = $parsed['path'] ?? '/';
-			if ( $path === '/' || $path === '' ) {
-				$file_relative = '/index.html';
-			} else {
-				$file_relative = rtrim( $path, '/' );
-				if ( ! pathinfo( $file_relative, PATHINFO_EXTENSION ) ) {
-					$file_relative .= '/index.html';
+			if ( $path === '' ) {
+				$path = '/';
+			}
+
+			$extension = pathinfo( $path, PATHINFO_EXTENSION );
+			if ( $path === '/' || str_ends_with( $path, '/' ) || $extension === '' ) {
+				if ( $path === '/' || $path === '' ) {
+					$file_relative = '/index.html';
+				} else {
+					$file_relative = rtrim( $path, '/' ) . '/index.html';
 				}
+			} else {
+				$file_relative = $path;
 			}
 
 			$file_absolute = $export_dir . $file_relative;
@@ -150,25 +161,45 @@ final class QueueWorker {
 			if ( ! is_dir( $file_dir ) ) {
 				wp_mkdir_p( $file_dir );
 			}
-			file_put_contents( $file_absolute, $body );
 
-			$wpdb->update(
-				$table,
-				[
-					'status'          => 'completed',
-					'content_hash'    => $content_hash,
-					'last_crawled_at' => current_time( 'mysql' ),
-					'updated_at'      => current_time( 'mysql' ),
-				],
-				[ 'url' => $row->url ],
-				[ '%s', '%s', '%s', '%s' ],
-				[ '%s' ]
-			);
+			$content_type = wp_remote_retrieve_header( $response, 'content-type' );
+			if ( is_string( $content_type ) && str_contains( strtolower( $content_type ), 'text/html' ) ) {
+				$body = UrlRewriter::process( $body, $home_url );
+				file_put_contents( $file_absolute, $body );
 
-			// Discover child links if HTML
-			$discovered = UrlDiscovery::discover( $body, $row->url );
-			foreach ( $discovered as $item ) {
-				self::schedule_url( $item['url'], $item['type'] );
+				$wpdb->update(
+					$table,
+					[
+						'status'          => 'completed',
+						'content_hash'    => $content_hash,
+						'last_crawled_at' => current_time( 'mysql' ),
+						'updated_at'      => current_time( 'mysql' ),
+					],
+					[ 'url' => $row->url ],
+					[ '%s', '%s', '%s', '%s' ],
+					[ '%s' ]
+				);
+
+				// Discover child links if HTML
+				$discovered = UrlDiscovery::discover( $body, $row->url );
+				foreach ( $discovered as $item ) {
+					self::schedule_url( $item['url'], $item['type'] );
+				}
+			} else {
+				file_put_contents( $file_absolute, $body );
+
+				$wpdb->update(
+					$table,
+					[
+						'status'          => 'completed',
+						'content_hash'    => $content_hash,
+						'last_crawled_at' => current_time( 'mysql' ),
+						'updated_at'      => current_time( 'mysql' ),
+					],
+					[ 'url' => $row->url ],
+					[ '%s', '%s', '%s', '%s' ],
+					[ '%s' ]
+				);
 			}
 
 			$processed++;
