@@ -110,9 +110,10 @@ final class QueueWorker {
 
 		foreach ( $rows as $row ) {
 			// Fetch and save static file to export directory
+			$ssl_verify = apply_filters( 'https_local_ssl_verify', false );
 			$response = wp_remote_get( $row->url, [
 				'timeout'   => 30,
-				'sslverify' => false,
+				'sslverify' => $ssl_verify,
 			] );
 
 			if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {

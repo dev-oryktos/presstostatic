@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 3 — Dynamic Replacements & Admin UI
-- **Last Completed Task:** Task 3.3 — Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
-- **Current Task in Progress:** None (Phase 3 Completed!)
+- **Last Completed Task:** Task 3.4 — SSL Verification & Error Reporting Refinement (`UrlDiscovery.php`, `QueueWorker.php`, `RestController.php`, `App.js`)
+- **Current Task in Progress:** None
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -30,8 +30,9 @@
 - [x] Task 3.1: Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle)
 - [x] Task 3.2: Create `src/Features/FormHandler.php` (Static JS webhook forwarder)
 - [x] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`) (Verified QueueWorker integration, hook init, and deployers usage)
+- [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. `src/Features/FormHandler.php` created and verified with `php -l`. Intercepts static form submissions and forwards them asynchronously via fetch to a configured webhook endpoint, generating `/assets/osp-form-handler.js`.
-2. Implement Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`).
-3. Verify PHP syntax with `php -l` and JS build with `npm run build` after changes, then update ledger and commit.
+1. Configured local crawl requests in `QueueWorker.php` to use `apply_filters( 'https_local_ssl_verify', false )` preventing cURL error 60 on LocalWP self-signed certificates.
+2. Updated `RestController.php` and `App.js` to properly catch, return, and display specific `WP_Error` and exception messages instead of generic failure notices.
+3. Verified all PHP files with `php -l` and rebuilt admin UI bundle via `npm run build`.

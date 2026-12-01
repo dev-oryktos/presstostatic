@@ -50,7 +50,8 @@ export default function App() {
             setLoading(false);
         })
         .catch(err => {
-            setMessage('Failed to save settings.');
+            const errorMsg = err.message || (err.data && err.data.message) || 'Failed to save settings.';
+            setMessage(errorMsg);
             setLoading(false);
         });
     };
@@ -65,7 +66,8 @@ export default function App() {
                 fetchStatus();
             })
             .catch(err => {
-                setMessage('Crawl failed.');
+                const errorMsg = err.message || (err.data && err.data.message) || 'Crawl failed.';
+                setMessage(errorMsg);
                 setLoading(false);
             });
     };
@@ -80,7 +82,8 @@ export default function App() {
                 fetchStatus();
             })
             .catch(err => {
-                setMessage('Export failed.');
+                const errorMsg = err.message || (err.data && err.data.message) || 'Export failed.';
+                setMessage(errorMsg);
                 setLoading(false);
             });
     };
@@ -98,7 +101,8 @@ export default function App() {
             setLoading(false);
         })
         .catch(err => {
-            setMessage('Deployment failed.');
+            const errorMsg = err.message || (err.data && err.data.message) || 'Deployment failed.';
+            setMessage(errorMsg);
             setLoading(false);
         });
     };

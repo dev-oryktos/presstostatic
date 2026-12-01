@@ -157,38 +157,46 @@ final class RestController {
 	 * Export static site to directory / ZIP, generating search index and form handlers.
 	 *
 	 * @param \WP_REST_Request $request Request object.
-	 * @return \WP_REST_Response Response object.
+	 * @return \WP_REST_Response|\WP_Error Response object or WP_Error.
 	 */
-	public static function export_static( \WP_REST_Request $request ): \WP_REST_Response {
-		$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
-		if ( ! is_dir( $export_dir ) ) {
-			wp_mkdir_p( $export_dir );
-		}
+	public static function export_static( \WP_REST_Request $request ) {
+		try {
+			$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
+			if ( ! is_dir( $export_dir ) ) {
+				wp_mkdir_p( $export_dir );
+			}
 
-		// Run queue worker crawl & export logic.
-		$processed = QueueWorker::process_batch( 50 );
+			// Run queue worker crawl & export logic.
+			$processed = QueueWorker::process_batch( 50 );
 
-		// Generate search index and form handlers.
-		SearchIndexGenerator::generate_index( $export_dir );
-		$webhook_url = get_option( 'osp_form_webhook_url', '' );
-		FormHandler::process_export( $export_dir, $webhook_url );
+			// Generate search index and form handlers.
+			SearchIndexGenerator::generate_index( $export_dir );
+			$webhook_url = get_option( 'osp_form_webhook_url', '' );
+			FormHandler::process_export( $export_dir, $webhook_url );
 
-		// Generate ZIP.
-		$zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
-		$zip_result = ZipDeployer::create_zip( $export_dir, $zip_filename );
+			// Generate ZIP.
+			$zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
+			$zip_result = ZipDeployer::create_zip( $export_dir, $zip_filename );
 
-		return new \WP_REST_Response(
-			[
-				'success' => true,
-				'message' => 'Static export generated successfully.',
-				'data'    => [
-					'processed'   => $processed,
-					'zip_path'    => $zip_filename,
-					'zip_success' => $zip_result,
+			if ( ! $zip_result ) {
+				return new \WP_Error( 'osp_export_zip_failed', 'Failed to create static export ZIP archive.' );
+			}
+
+			return new \WP_REST_Response(
+				[
+					'success' => true,
+					'message' => 'Static export generated successfully.',
+					'data'    => [
+						'processed'   => $processed,
+						'zip_path'    => $zip_filename,
+						'zip_success' => $zip_result,
+					],
 				],
-			],
-			200
-		);
+				200
+			);
+		} catch ( \Throwable $e ) {
+			return new \WP_Error( 'osp_export_exception', $e->getMessage() );
+		}
 	}
 
 	/**
