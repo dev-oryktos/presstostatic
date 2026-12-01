@@ -86,8 +86,8 @@ final class UrlRewriter {
 		$hosts_to_match[] = '127\.0\.0\.1';
 		$hosts_pattern = implode( '|', array_unique( $hosts_to_match ) );
 
-		// 1. Rewrite ALL internal URLs matching the site's host OR localhost/127.0.0.1 (regardless of http/https scheme or port) into root-relative paths.
-		$regex = '/(https?:\/\/)?(' . $hosts_pattern . ')(?::\d+)?(\/[^"\' >]*)?(\?[^"\' >]*)?/i';
+		// 1. Rewrite ALL internal URLs matching the site's host OR localhost/127.0.0.1 (requiring https?:// or // scheme prefix) into root-relative paths.
+		$regex = '/(https?:\/\/|\/\/)(' . $hosts_pattern . ')(?::\d+)?(\/[^"\' >]*)?(\?[^"\' >]*)?/i';
 
 		$html = preg_replace_callback( $regex, function( $matches ) use ( $target_url ) {
 			$scheme = $matches[1] ?? '';
@@ -105,10 +105,15 @@ final class UrlRewriter {
 			return $path . $query;
 		}, $html );
 
-		// 2. Strip query strings like ?ver=1.0.0 from static asset URLs (.css, .js, .png, .jpg, .webp, .svg, .woff2) so they load cleanly on any static web server.
+		// 2. Strip query strings like ?ver=1.0.0 from static asset attributes (href/src/srcset) (.css, .js, .png, .jpg, .jpeg, .webp, .svg, .woff, .woff2, .ttf, .eot) without corrupting extensions or eating closing quotes.
 		$asset_exts_pattern = '\.(css|js|png|jpg|jpeg|webp|svg|woff|woff2|ttf|eot)';
-		$asset_regex = '/(["\'])([^"\']+' . $asset_exts_pattern . ')\?[^"\']*(["\'])/i';
-		$html = preg_replace( $asset_regex, '$1$2$3', $html );
+		$asset_regex = '/((?:href|src|srcset)=["\'])([^"\']+' . $asset_exts_pattern . ')\?[^"\']*(["\'])/i';
+		$html = preg_replace_callback( $asset_regex, function( $matches ) {
+			$attr_prefix = $matches[1];
+			$base_url = $matches[2];
+			$quote = $matches[3];
+			return $attr_prefix . $base_url . $quote;
+		}, $html );
 
 		return $html;
 	}
