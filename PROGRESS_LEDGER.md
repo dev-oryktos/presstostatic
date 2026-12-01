@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
-- **Last Completed Task:** Task 4.3 — Verified `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensured `start_crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`. Verified with `php -l`.
-- **Current Task in Progress:** None (All Phase 1-4 tasks completed)
+- **Last Completed Task:** Task 4.4 — Fixed QueueWorker path mapping & content-type handling (stripping `home_url()`, correct extension check for `/index.html` vs assets, only running `UrlRewriter` & HTML link discovery on `text/html`), and ensured `RestController::export_static()` recursively deletes any existing files inside the export directory before fresh export. Verified with `php -l`.
+- **Current Task in Progress:** None (All Phase 1-4 tasks completed successfully)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -33,8 +33,9 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Verified Task 4.3: `src/Admin/RestController.php` `get_status()` queries `status = 'completed'` on `wp_osp_urls`, matching `QueueWorker.php`, and `start_crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows.
-2. All planned Phase 1-4 tasks completed successfully! Ready for final QA or deployment.
+1. Verified Task 4.4: `src/Crawler/QueueWorker.php` correctly strips `home_url()` prefix to determine exact relative paths, correctly distinguishes file extensions (saving assets like `.js`, `.css`, `.png` verbatim without appending `/index.html`), and only runs `UrlRewriter` and `UrlDiscovery` on responses whose Content-Type contains `text/html`.
+2. Verified `src/Admin/RestController.php` `export_static()` recursively deletes any existing files and subdirectories inside `wp-content/uploads/open-static-press/export` before running a fresh export.
+3. All planned Phase 1-4 tasks completed successfully! Ready for final QA or deployment.
 
 ### Phase 4: Production Hardening & Bug Fixes
 - [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
