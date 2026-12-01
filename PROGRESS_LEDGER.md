@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
-- **Last Completed Task:** Task 4.5 — Updated `src/Crawler/QueueWorker.php` to compute destination file paths strictly from `parse_url($url, PHP_URL_PATH)` (avoiding `home_url()` prefix string-matching bugs), added Content-Type and body (`<html` or `<!DOCTYPE`) validation for saving root `index.html` (failing non-HTML responses), and restricted `UrlRewriter` and `UrlDiscovery` strictly to `text/html` responses. Verified with `php -l`.
+- **Last Completed Task:** Task 4.6 — Updated `src/Admin/RestController.php` (`start_crawl()`) to delete stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verified with `php -l`.
 - **Current Task in Progress:** None (All Phase 1-4 tasks completed successfully)
 - **Blocking Issues:** None
 
@@ -33,8 +33,8 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Completed Task 4.5: Updated `src/Crawler/UrlRewriter.php` (`rewrite_urls()`) to strictly require `https?://` or `//` before matching internal hosts, and updated static asset query string removal to match `(href|src|srcset)=["']` attributes for `.css`, `.js`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`, `.woff`, `.woff2`, `.ttf`, `.eot` without corrupting file extensions or quote boundaries. Verified with `php -l`.
-2. All Phase 1-4 tasks completed successfully except Task 4.6 (stale URL cleanup on crawl start).
+1. Completed Task 4.6: Updated `src/Admin/RestController.php` (`start_crawl()`) to delete stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verified with `php -l`.
+2. All Phase 1, Phase 2, Phase 3, and Phase 4 production hardening tasks completed successfully!
 
 ### Phase 4: Production Hardening & Bug Fixes
 - [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
@@ -43,4 +43,4 @@
 - [x] Task 4.4: Fix QueueWorker path mapping & content-type handling (strip `home_url()`, correct extension check for `/index.html` vs assets, only run UrlRewriter / HTML link discovery on `text/html`), and ensure `RestController::export_static()` recursively deletes any existing files inside export directory before fresh export. Verify with `php -l`.
 - [x] Task 4.5: Update `src/Crawler/QueueWorker.php` to compute destination file path strictly from `parse_url($url, PHP_URL_PATH)` (avoiding `home_url()` prefix string-matching bugs), validate Content-Type and body (`<html` or `<!DOCTYPE`) when saving root `index.html`, and restrict `UrlRewriter` and `UrlDiscovery` strictly to `text/html` responses. Verify with `php -l`.
 - [x] Task 4.5 (Rewrite): Fix `src/Crawler/UrlRewriter.php` (`rewrite_urls()`): require `https?:\/\/` or `\/\/` before matching internal hosts (never optional scheme), and use `preg_replace_callback` on `href`/`src`/`srcset` attributes to strip `?ver=...` query strings from static assets without corrupting extensions or eating closing quotes. Verify with `php -l`.
-- [ ] Task 4.6: Update `src/Admin/RestController.php` (`start_crawl()`): delete any stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verify with `php -l`.
+- [x] Task 4.6: Update `src/Admin/RestController.php` (`start_crawl()`): delete any stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verify with `php -l`.

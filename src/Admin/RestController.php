@@ -143,8 +143,13 @@ final class RestController {
 		global $wpdb;
 		$table = $wpdb->prefix . 'osp_urls';
 		if ( $wpdb->get_var( "SHOW TABLES LIKE '$table'" ) === $table ) {
-			// Delete stale /wp-json or /xmlrpc.php rows from wp_osp_urls
-			$wpdb->query( "DELETE FROM {$table} WHERE url LIKE '%/wp-json%' OR url LIKE '%/xmlrpc.php%'" );
+			// Delete stale /wp-json or /xmlrpc.php rows or non-matching hosts from wp_osp_urls
+			$home_host = parse_url( home_url(), PHP_URL_HOST );
+			if ( ! empty( $home_host ) ) {
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE url NOT LIKE %s OR url LIKE %s OR url LIKE %s OR url LIKE %s", '%' . $home_host . '%', '%/css2%', '%/wp-json%', '%/xmlrpc.php%' ) );
+			} else {
+				$wpdb->query( "DELETE FROM {$table} WHERE url LIKE '%/css2%' OR url LIKE '%/wp-json%' OR url LIKE '%/xmlrpc.php%'" );
+			}
 			$wpdb->query( "UPDATE {$table} SET status = 'pending', content_hash = NULL, last_crawled_at = NULL, updated_at = NOW()" );
 		}
 
