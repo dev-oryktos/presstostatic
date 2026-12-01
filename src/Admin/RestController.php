@@ -15,8 +15,10 @@ use OpenStaticPress\Crawler\QueueWorker;
 use OpenStaticPress\Deployers\ZipDeployer;
 use OpenStaticPress\Deployers\GitHubDeployer;
 use OpenStaticPress\Deployers\CloudflareDeployer;
+use OpenStaticPress\Deployers\NetlifyDeployer;
 use OpenStaticPress\Features\SearchIndexGenerator;
 use OpenStaticPress\Features\FormHandler;
+use OpenStaticPress\Features\AstroGenerator;
 
 /**
  * Class RestController
@@ -194,6 +196,52 @@ final class RestController {
 			// Run queue worker crawl & export logic.
 			$processed = QueueWorker::process_batch( 50 );
 
+			// Check export format: html or astro
+			$export_format = sanitize_text_field( $request->get_param( 'export_format' ) ?: get_option( 'osp_export_format', 'html' ) );
+
+			if ( 'astro' === $export_format ) {
+				$astro_dir = WP_CONTENT_DIR . '/uploads/open-static-press/astro-project';
+				if ( is_dir( $astro_dir ) ) {
+					// Clear existing astro dir files
+					$astro_files = new \RecursiveIteratorIterator(
+						new \RecursiveDirectoryIterator( $astro_dir, \RecursiveDirectoryIterator::SKIP_DOTS ),
+						\RecursiveIteratorIterator::CHILD_FIRST
+					);
+					foreach ( $astro_files as $fileinfo ) {
+						if ( $fileinfo->isDir() ) {
+							rmdir( $fileinfo->getRealPath() );
+						} else {
+							unlink( $fileinfo->getRealPath() );
+						}
+					}
+				} else {
+					wp_mkdir_p( $astro_dir );
+				}
+
+				$astro_result = ( new AstroGenerator() )->generate( $export_dir, $astro_dir );
+				if ( is_wp_error( $astro_result ) ) {
+					return $astro_result;
+				}
+
+				// Also create a zip of the astro project for easy download
+				$astro_zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/astro-project.zip';
+				$astro_zip_result = ZipDeployer::export( $astro_zip_filename, $astro_dir );
+
+				return new \WP_REST_Response(
+					[
+						'success' => true,
+						'message' => 'Astro project export generated successfully.',
+						'data'    => [
+							'processed'     => $processed,
+							'export_format' => 'astro',
+							'zip_path'      => $astro_zip_filename,
+							'zip_url'       => content_url( 'uploads/open-static-press/astro-project.zip' ),
+						],
+					],
+					200
+				);
+			}
+
 			// Generate search index and form handlers.
 			SearchIndexGenerator::generate_index( $export_dir );
 			$webhook_url = get_option( 'osp_form_webhook_url', '' );
@@ -214,10 +262,11 @@ final class RestController {
 					'success' => true,
 					'message' => 'Static export generated successfully.',
 					'data'    => [
-						'processed'   => $processed,
-						'zip_path'    => $zip_filename,
-						'zip_url'     => $zip_url,
-						'zip_success' => $zip_result,
+						'processed'     => $processed,
+						'export_format' => 'html',
+						'zip_path'      => $zip_filename,
+						'zip_url'       => $zip_url,
+						'zip_success'   => $zip_result,
 					],
 				],
 				200
@@ -235,7 +284,10 @@ final class RestController {
 	 */
 	public static function deploy_site( \WP_REST_Request $request ): \WP_REST_Response {
 		$deployer_type = sanitize_text_field( $request->get_param( 'deployer' ) ?: get_option( 'osp_deployer_type', 'zip' ) );
-		$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
+		$export_format = sanitize_text_field( get_option( 'osp_export_format', 'html' ) );
+		$export_dir = ( 'astro' === $export_format ) 
+			? WP_CONTENT_DIR . '/uploads/open-static-press/astro-project' 
+			: WP_CONTENT_DIR . '/uploads/open-static-press/export';
 
 		if ( ! is_dir( $export_dir ) ) {
 			return new \WP_REST_Response(
@@ -249,6 +301,7 @@ final class RestController {
 
 		$result = false;
 		$message = '';
+		$download_url = null;
 
 		if ( 'github' === $deployer_type ) {
 			$token = get_option( 'osp_github_token', '' );
@@ -272,11 +325,24 @@ final class RestController {
 			] );
 			$result = ! is_wp_error( $deploy_result );
 			$message = $result ? 'Successfully deployed to Cloudflare Pages.' : ( $deploy_result->get_error_message() ?? 'Cloudflare deployment failed.' );
+		} elseif ( 'netlify' === $deployer_type ) {
+			$token = get_option( 'osp_netlify_token', '' );
+			$site_id = get_option( 'osp_netlify_site_id', '' );
+			$deploy_result = NetlifyDeployer::deploy( $export_dir, [
+				'token'   => $token,
+				'site_id' => $site_id,
+			] );
+			$result = ! is_wp_error( $deploy_result );
+			$message = $result ? 'Successfully deployed to Netlify.' : ( $deploy_result->get_error_message() ?? 'Netlify deployment failed.' );
 		} elseif ( 'zip' === $deployer_type ) {
-			$zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
+			$zip_filename = ( 'astro' === $export_format )
+				? WP_CONTENT_DIR . '/uploads/open-static-press/astro-project.zip'
+				: WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
 			$zip_result = ZipDeployer::export( $zip_filename, $export_dir );
 			$result = $zip_result;
-			$zip_url = content_url( 'uploads/open-static-press/static-site.zip' );
+			$download_url = ( 'astro' === $export_format )
+				? content_url( 'uploads/open-static-press/astro-project.zip' )
+				: content_url( 'uploads/open-static-press/static-site.zip' );
 			$message = $result ? 'ZIP archive created successfully.' : 'Failed to create ZIP archive.';
 		} else {
 			return new \WP_REST_Response(
@@ -290,9 +356,9 @@ final class RestController {
 
 		return new \WP_REST_Response(
 			[
-				'success' => $result,
-				'message' => $message,
-				'download_url' => ( 'zip' === $deployer_type && $result ) ? content_url( 'uploads/open-static-press/static-site.zip' ) : null,
+				'success'      => $result,
+				'message'      => $message,
+				'download_url' => $download_url,
 			],
 			$result ? 200 : 500
 		);
@@ -309,11 +375,15 @@ final class RestController {
 			[
 				'success' => true,
 				'data'    => [
-					'deployer_type'   => get_option( 'osp_deployer_type', 'zip' ),
-					'github_repo'     => get_option( 'osp_github_repo', '' ),
-					'github_branch'   => get_option( 'osp_github_branch', 'main' ),
-					'cf_project'      => get_option( 'osp_cf_project', '' ),
-					'form_webhook_url' => get_option( 'osp_form_webhook_url', '' ),
+					'export_format'        => get_option( 'osp_export_format', 'html' ),
+					'deployer_type'        => get_option( 'osp_deployer_type', 'zip' ),
+					'github_repo'          => get_option( 'osp_github_repo', '' ),
+					'github_branch'        => get_option( 'osp_github_branch', 'main' ),
+					'cf_project'           => get_option( 'osp_cf_project', '' ),
+					'cf_account_id'        => get_option( 'osp_cf_account_id', '' ),
+					'netlify_site_id'      => get_option( 'osp_netlify_site_id', '' ),
+					'form_webhook_url'     => get_option( 'osp_form_webhook_url', '' ),
+					'auto_deploy_on_save'  => (bool) get_option( 'osp_auto_deploy_on_save', false ),
 				],
 			],
 			200
@@ -329,6 +399,9 @@ final class RestController {
 	public static function update_settings( \WP_REST_Request $request ): \WP_REST_Response {
 		$params = $request->get_json_params();
 
+		if ( isset( $params['export_format'] ) ) {
+			update_option( 'osp_export_format', sanitize_text_field( $params['export_format'] ) );
+		}
 		if ( isset( $params['deployer_type'] ) ) {
 			update_option( 'osp_deployer_type', sanitize_text_field( $params['deployer_type'] ) );
 		}
@@ -350,8 +423,17 @@ final class RestController {
 		if ( isset( $params['cf_token'] ) && ! empty( $params['cf_token'] ) ) {
 			update_option( 'osp_cf_token', sanitize_text_field( $params['cf_token'] ) );
 		}
+		if ( isset( $params['netlify_site_id'] ) ) {
+			update_option( 'osp_netlify_site_id', sanitize_text_field( $params['netlify_site_id'] ) );
+		}
+		if ( isset( $params['netlify_token'] ) && ! empty( $params['netlify_token'] ) ) {
+			update_option( 'osp_netlify_token', sanitize_text_field( $params['netlify_token'] ) );
+		}
 		if ( isset( $params['form_webhook_url'] ) ) {
 			update_option( 'osp_form_webhook_url', esc_url_raw( $params['form_webhook_url'] ) );
+		}
+		if ( isset( $params['auto_deploy_on_save'] ) ) {
+			update_option( 'osp_auto_deploy_on_save', (bool) $params['auto_deploy_on_save'] );
 		}
 
 		return new \WP_REST_Response(

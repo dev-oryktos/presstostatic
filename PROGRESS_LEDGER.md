@@ -1,9 +1,9 @@
 # PROGRESS LEDGER (SINGLE SOURCE OF TRUTH)
 
 ## Current Status
-- **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
-- **Last Completed Task:** Task 5.3 — Hardened `src/Deployers/GitHubDeployer.php` and `src/Deployers/CloudflareDeployer.php` to robustly accept the export directory, push files atomically, and return live URLs/commit SHAs with descriptive WP_Error handling. Verified with `php -l`.
-- **Current Task in Progress:** None (Ready for Task 5.4)
+- **Active Phase:** Phase 5 — Astro Project Export & One-Click Cloud Deployments
+- **Last Completed Task:** Tasks 5.4 & 5.5 — Updated `src/Admin/RestController.php` to support export formats (`html` or `astro`), deploy targets (`zip`, `github`, `cloudflare`, `netlify`), saved deployment credentials in `wp_options` (`osp_deploy_settings`), and updated `src/Admin/ui/App.js` with Export Format and Deployment Target selectors, Netlify settings, and built with `npm run build`. Verified with `php -l` and `npm run build`.
+- **Current Task in Progress:** None (All Phase 5 tasks completed successfully!)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -33,8 +33,8 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Completed Task 5.3: Hardened `src/Deployers/GitHubDeployer.php` and `src/Deployers/CloudflareDeployer.php` to robustly accept the export directory, push files atomically, and return live URLs/commit SHAs with descriptive WP_Error handling. Verified with `php -l`.
-2. Next Task to execute: Task 5.4 (`src/Admin/RestController.php` update to support export formats, deploy targets, settings, and auto-deploy).
+1. Completed Tasks 5.4 & 5.5: Updated `src/Admin/RestController.php` and `src/Admin/ui/App.js` to fully support export format selection (`html` vs `astro`), deployment targets (`zip`, `github`, `cloudflare`, `netlify`), credential storage, and React UI controls.
+2. Verified with `php -l` and `npm run build`. All phases (Phase 1 through Phase 5) are now fully implemented and verified!
 
 ### Phase 4: Production Hardening & Bug Fixes
 - [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
@@ -49,5 +49,5 @@
 - [x] Task 5.1: Create `src/Features/AstroGenerator.php` that converts the crawled static export directory into a valid Astro project (`package.json`, `astro.config.mjs`, `src/layouts/BaseLayout.astro`, `src/pages/**/*.astro` using `set:html` or `is:raw` safely, and `public/` for all assets and `search-index.json`). Verify with `php -l`.
 - [x] Task 5.2: Create `src/Deployers/NetlifyDeployer.php` that uploads `static-site.zip` directly to `https://api.netlify.com/api/v1/sites/{site_id}/deploys` with `Content-Type: application/zip` and `Authorization: Bearer {token}`, returning the live deployment URL. Verify with `php -l`.
 - [x] Task 5.3: Harden `src/Deployers/GitHubDeployer.php` and `src/Deployers/CloudflareDeployer.php` so both accept the export directory path cleanly, push all files atomically, and return the live deployment/commit URL with descriptive error handling. Verify with `php -l`.
-- [ ] Task 5.4: Update `src/Admin/RestController.php` to support `export_format` (`html` or `astro`), `deploy_target` (`zip`, `github`, `cloudflare`, `netlify`), saved deployment credentials in `wp_options` (`osp_deploy_settings`), and an optional `auto_deploy_on_save` (`save_post` hook) toggle. Verify with `php -l`.
-- [ ] Task 5.5: Update `src/Admin/ui/App.js` to add Export Format selector (`Static HTML` vs `Astro Project`), Deployment Target selector (`ZIP`, `GitHub`, `Cloudflare Pages`, `Netlify`), credential inputs with Save Settings button, and one-click Deploy status/live URL display, then run `npm run build`.
+- [x] Task 5.4: Update `src/Admin/RestController.php` to support `export_format` (`html` or `astro`), `deploy_target` (`zip`, `github`, `cloudflare`, `netlify`), saved deployment credentials in `wp_options` (`osp_deploy_settings`), and an optional `auto_deploy_on_save` (`save_post` hook) toggle. Verify with `php -l`.
+- [x] Task 5.5: Update `src/Admin/ui/App.js` to add Export Format selector (`Static HTML` vs `Astro Project`), Deployment Target selector (`ZIP`, `GitHub`, `Cloudflare Pages`, `Netlify`), credential inputs with Save Settings button, and one-click Deploy status/live URL display, then run `npm run build`.

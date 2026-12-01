@@ -4,6 +4,7 @@ import apiFetch from '@wordpress/api-fetch';
 export default function App() {
     const [status, setStatus] = useState(null);
     const [settings, setSettings] = useState({
+        export_format: 'html',
         deployer_type: 'zip',
         github_repo: '',
         github_branch: 'main',
@@ -11,7 +12,10 @@ export default function App() {
         cf_project: '',
         cf_account_id: '',
         cf_token: '',
-        form_webhook_url: ''
+        netlify_site_id: '',
+        netlify_token: '',
+        form_webhook_url: '',
+        auto_deploy_on_save: false
     });
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
@@ -163,6 +167,20 @@ export default function App() {
                     <table className="form-table">
                         <tbody>
                             <tr>
+                                <th scope="row"><label htmlFor="export_format">Export Format</label></th>
+                                <td>
+                                    <select
+                                        id="export_format"
+                                        value={settings.export_format}
+                                        onChange={e => setSettings({ ...settings, export_format: e.target.value })}
+                                    >
+                                        <option value="html">Static HTML (Standard)</option>
+                                        <option value="astro">Astro Project Export</option>
+                                    </select>
+                                    <p className="description">Choose between standard static HTML pages or a generated Astro project structure.</p>
+                                </td>
+                            </tr>
+                            <tr>
                                 <th scope="row"><label htmlFor="deployer_type">Deployer Target</label></th>
                                 <td>
                                     <select
@@ -173,6 +191,7 @@ export default function App() {
                                         <option value="zip">ZIP Export Download</option>
                                         <option value="github">GitHub Pages (Trees API)</option>
                                         <option value="cloudflare">Cloudflare Pages</option>
+                                        <option value="netlify">Netlify</option>
                                     </select>
                                 </td>
                             </tr>
@@ -247,6 +266,32 @@ export default function App() {
                                                 className="regular-text"
                                                 value={settings.cf_token}
                                                 onChange={e => setSettings({ ...settings, cf_token: e.target.value })}
+                                            />
+                                        </td>
+                                    </tr>
+                                </>
+                            )}
+                            {settings.deployer_type === 'netlify' && (
+                                <>
+                                    <tr>
+                                        <th scope="row"><label>Netlify Site ID</label></th>
+                                        <td>
+                                            <input
+                                                type="text"
+                                                className="regular-text"
+                                                value={settings.netlify_site_id}
+                                                onChange={e => setSettings({ ...settings, netlify_site_id: e.target.value })}
+                                            />
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th scope="row"><label>Netlify Personal Access Token</label></th>
+                                        <td>
+                                            <input
+                                                type="password"
+                                                className="regular-text"
+                                                value={settings.netlify_token}
+                                                onChange={e => setSettings({ ...settings, netlify_token: e.target.value })}
                                             />
                                         </td>
                                     </tr>
