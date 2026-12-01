@@ -1,0 +1,314 @@
+<?php
+/**
+ * RestController.php
+ *
+ * Registers WordPress REST API endpoints for Open Static Press admin dashboard.
+ *
+ * @package OpenStaticPress\Admin
+ */
+
+declare(strict_types=1);
+
+namespace OpenStaticPress\Admin;
+
+use OpenStaticPress\Crawler\QueueWorker;
+use OpenStaticPress\Deployers\ZipDeployer;
+use OpenStaticPress\Deployers\GitHubDeployer;
+use OpenStaticPress\Deployers\CloudflareDeployer;
+use OpenStaticPress\Features\SearchIndexGenerator;
+use OpenStaticPress\Features\FormHandler;
+
+/**
+ * Class RestController
+ *
+ * Handles REST API requests for crawling, exporting, deploying, and configuration management.
+ */
+final class RestController {
+
+	/**
+	 * Register REST API routes.
+	 */
+	public static function register_routes(): void {
+		register_rest_route(
+			'open-static-press/v1',
+			'/status',
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ self::class, 'get_status' ],
+				'permission_callback' => [ self::class, 'permissions_check' ],
+			]
+		);
+
+		register_rest_route(
+			'open-static-press/v1',
+			'/crawl',
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ self::class, 'start_crawl' ],
+				'permission_callback' => [ self::class, 'permissions_check' ],
+			]
+		);
+
+		register_rest_route(
+			'open-static-press/v1',
+			'/export',
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ self::class, 'export_static' ],
+				'permission_callback' => [ self::class, 'permissions_check' ],
+			]
+		);
+
+		register_rest_route(
+			'open-static-press/v1',
+			'/deploy',
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ self::class, 'deploy_site' ],
+				'permission_callback' => [ self::class, 'permissions_check' ],
+			]
+		);
+
+		register_rest_route(
+			'open-static-press/v1',
+			'/settings',
+			[
+				[
+					'methods'             => \WP_REST_Server::READABLE,
+					'callback'            => [ self::class, 'get_settings' ],
+					'permission_callback' => [ self::class, 'permissions_check' ],
+				],
+				[
+					'methods'             => \WP_REST_Server::EDITABLE,
+					'callback'            => [ self::class, 'update_settings' ],
+					'permission_callback' => [ self::class, 'permissions_check' ],
+				],
+			]
+		);
+	}
+
+	/**
+	 * Check if current user has management permissions.
+	 *
+	 * @return bool True if authorized.
+	 */
+	public static function permissions_check(): bool {
+		return current_user_can( 'manage_options' );
+	}
+
+	/**
+	 * Get plugin status, queue counts, and settings.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response Response object.
+	 */
+	public static function get_status( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
+		$urls_table = $wpdb->prefix . 'osp_urls';
+		$jobs_table = $wpdb->prefix . 'osp_jobs';
+
+		$total_urls = 0;
+		$crawled_urls = 0;
+		if ( $wpdb->get_var( "SHOW TABLES LIKE '$urls_table'" ) === $urls_table ) {
+			$total_urls = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$urls_table}" );
+			$crawled_urls = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$urls_table} WHERE status = 'crawled'" );
+		}
+
+		$pending_jobs = 0;
+		if ( $wpdb->get_var( "SHOW TABLES LIKE '$jobs_table'" ) === $jobs_table ) {
+			$pending_jobs = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$jobs_table} WHERE status = 'pending'" );
+		}
+
+		return new \WP_REST_Response(
+			[
+				'success' => true,
+				'data'    => [
+					'total_urls'   => $total_urls,
+					'crawled_urls' => $crawled_urls,
+					'pending_jobs' => $pending_jobs,
+					'version'      => defined( 'OSP_VERSION' ) ? OSP_VERSION : '0.1.0',
+				],
+			],
+			200
+		);
+	}
+
+	/**
+	 * Start crawl discovery and queue population.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response Response object.
+	 */
+	public static function start_crawl( \WP_REST_Request $request ): \WP_REST_Response {
+		$home_url = home_url();
+		$discovered = QueueWorker::discover_and_queue( $home_url );
+
+		return new \WP_REST_Response(
+			[
+				'success' => true,
+				'message' => sprintf( 'Discovered and queued %d URLs.', $discovered ),
+				'data'    => [ 'discovered' => $discovered ],
+			],
+			200
+		);
+	}
+
+	/**
+	 * Export static site to directory / ZIP, generating search index and form handlers.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response Response object.
+	 */
+	public static function export_static( \WP_REST_Request $request ): \WP_REST_Response {
+		$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
+		if ( ! is_dir( $export_dir ) ) {
+			wp_mkdir_p( $export_dir );
+		}
+
+		// Run queue worker crawl & export logic.
+		$processed = QueueWorker::process_batch( 50 );
+
+		// Generate search index and form handlers.
+		SearchIndexGenerator::generate_index( $export_dir );
+		$webhook_url = get_option( 'osp_form_webhook_url', '' );
+		FormHandler::process_export( $export_dir, $webhook_url );
+
+		// Generate ZIP.
+		$zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
+		$zip_result = ZipDeployer::create_zip( $export_dir, $zip_filename );
+
+		return new \WP_REST_Response(
+			[
+				'success' => true,
+				'message' => 'Static export generated successfully.',
+				'data'    => [
+					'processed'   => $processed,
+					'zip_path'    => $zip_filename,
+					'zip_success' => $zip_result,
+				],
+			],
+			200
+		);
+	}
+
+	/**
+	 * Deploy static site to GitHub or Cloudflare Pages.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response Response object.
+	 */
+	public static function deploy_site( \WP_REST_Request $request ): \WP_REST_Response {
+		$deployer_type = sanitize_text_field( $request->get_param( 'deployer' ) ?: get_option( 'osp_deployer_type', 'zip' ) );
+		$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
+
+		if ( ! is_dir( $export_dir ) ) {
+			return new \WP_REST_Response(
+				[
+					'success' => false,
+					'message' => 'Export directory not found. Please run export first.',
+				],
+				400
+			);
+		}
+
+		$result = false;
+		$message = '';
+
+		if ( 'github' === $deployer_type ) {
+			$token = get_option( 'osp_github_token', '' );
+			$repo = get_option( 'osp_github_repo', '' );
+			$branch = get_option( 'osp_github_branch', 'main' );
+			$deployer = new GitHubDeployer( $token, $repo, $branch );
+			$result = $deployer->deploy( $export_dir );
+			$message = $result ? 'Successfully deployed to GitHub.' : 'GitHub deployment failed.';
+		} elseif ( 'cloudflare' === $deployer_type ) {
+			$token = get_option( 'osp_cf_token', '' );
+			$account_id = get_option( 'osp_cf_account_id', '' );
+			$project_name = get_option( 'osp_cf_project', '' );
+			$deployer = new CloudflareDeployer( $token, $account_id, $project_name );
+			$result = $deployer->deploy( $export_dir );
+			$message = $result ? 'Successfully deployed to Cloudflare Pages.' : 'Cloudflare deployment failed.';
+		} else {
+			return new \WP_REST_Response(
+				[
+					'success' => false,
+					'message' => 'Invalid deployer type specified.',
+				],
+				400
+			);
+		}
+
+		return new \WP_REST_Response(
+			[
+				'success' => $result,
+				'message' => $message,
+			],
+			$result ? 200 : 500
+		);
+	}
+
+	/**
+	 * Get plugin settings.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response Response object.
+	 */
+	public static function get_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		return new \WP_REST_Response(
+			[
+				'success' => true,
+				'data'    => [
+					'deployer_type'   => get_option( 'osp_deployer_type', 'zip' ),
+					'github_repo'     => get_option( 'osp_github_repo', '' ),
+					'github_branch'   => get_option( 'osp_github_branch', 'main' ),
+					'cf_project'      => get_option( 'osp_cf_project', '' ),
+					'form_webhook_url' => get_option( 'osp_form_webhook_url', '' ),
+				],
+			],
+			200
+		);
+	}
+
+	/**
+	 * Update plugin settings.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response Response object.
+	 */
+	public static function update_settings( \WP_REST_Request $request ): \WP_REST_Response {
+		$params = $request->get_json_params();
+
+		if ( isset( $params['deployer_type'] ) ) {
+			update_option( 'osp_deployer_type', sanitize_text_field( $params['deployer_type'] ) );
+		}
+		if ( isset( $params['github_repo'] ) ) {
+			update_option( 'osp_github_repo', sanitize_text_field( $params['github_repo'] ) );
+		}
+		if ( isset( $params['github_branch'] ) ) {
+			update_option( 'osp_github_branch', sanitize_text_field( $params['github_branch'] ) );
+		}
+		if ( isset( $params['github_token'] ) && ! empty( $params['github_token'] ) ) {
+			update_option( 'osp_github_token', sanitize_text_field( $params['github_token'] ) );
+		}
+		if ( isset( $params['cf_project'] ) ) {
+			update_option( 'osp_cf_project', sanitize_text_field( $params['cf_project'] ) );
+		}
+		if ( isset( $params['cf_account_id'] ) ) {
+			update_option( 'osp_cf_account_id', sanitize_text_field( $params['cf_account_id'] ) );
+		}
+		if ( isset( $params['cf_token'] ) && ! empty( $params['cf_token'] ) ) {
+			update_option( 'osp_cf_token', sanitize_text_field( $params['cf_token'] ) );
+		}
+		if ( isset( $params['form_webhook_url'] ) ) {
+			update_option( 'osp_form_webhook_url', esc_url_raw( $params['form_webhook_url'] ) );
+		}
+
+		return new \WP_REST_Response(
+			[
+				'success' => true,
+				'message' => 'Settings updated successfully.',
+			],
+			200
+		);
+	}
+}
