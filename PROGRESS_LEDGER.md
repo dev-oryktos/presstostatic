@@ -32,5 +32,6 @@
 - [ ] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 
 ## Handoff Notes for Next Agent
-1. Implement `src/Deployers/ZipDeployer.php`. Uses `ZipArchive` to bundle crawled static files into an exportable zip archive for download.
-2. Verify PHP syntax with `php -l` after adding new PHP files, then update ledger and commit.
+1. `src/Crawler/QueueWorker.php` audited and verified (Action Scheduler batch hooks + SHA-256 incremental hash check). Tasks 1.1 through 1.5 are fully checked off.
+2. Implement `src/Deployers/ZipDeployer.php`. Uses `ZipArchive` to bundle crawled static files into an exportable zip archive for download.
+3. Verify PHP syntax with `php -l` after adding new PHP files, then update ledger and commit.
