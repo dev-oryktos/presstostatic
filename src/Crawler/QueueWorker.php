@@ -133,25 +133,12 @@ final class QueueWorker {
 			$body = wp_remote_retrieve_body( $response );
 			$content_hash = hash( 'sha256', $body );
 
-			// Determine relative path for saving file
-			$home_url = home_url();
-			$relative_url = $row->url;
-			if ( str_starts_with( $relative_url, $home_url ) ) {
-				$relative_url = substr( $relative_url, strlen( $home_url ) );
-			}
-			$parsed = parse_url( $relative_url );
-			$path = $parsed['path'] ?? '/';
-			if ( $path === '' ) {
-				$path = '/';
-			}
-
-			$extension = pathinfo( $path, PATHINFO_EXTENSION );
-			if ( $path === '/' || str_ends_with( $path, '/' ) || $extension === '' ) {
-				if ( $path === '/' || $path === '' ) {
-					$file_relative = '/index.html';
-				} else {
-					$file_relative = rtrim( $path, '/' ) . '/index.html';
-				}
+			// Determine relative path for saving file strictly from parse_url($url, PHP_URL_PATH)
+			$path = parse_url( $row->url, PHP_URL_PATH ) ?: '/';
+			if ( $path === '/' || substr( $path, -1 ) === '/' ) {
+				$file_relative = rtrim( $path, '/' ) . '/index.html';
+			} elseif ( pathinfo( $path, PATHINFO_EXTENSION ) === '' ) {
+				$file_relative = $path . '/index.html';
 			} else {
 				$file_relative = $path;
 			}
@@ -163,7 +150,28 @@ final class QueueWorker {
 			}
 
 			$content_type = wp_remote_retrieve_header( $response, 'content-type' );
-			if ( is_string( $content_type ) && str_contains( strtolower( $content_type ), 'text/html' ) ) {
+			$is_html = is_string( $content_type ) && str_contains( strtolower( $content_type ), 'text/html' );
+
+			// Check HTTP Content-Type header AND body content: if $path is '/' (root index.html) and response does not contain '<html' or '<!DOCTYPE' (case-insensitive), DO NOT write it to index.html—log it as failed instead.
+			if ( $path === '/' ) {
+				$body_lower = strtolower( $body );
+				if ( ! str_contains( $body_lower, '<html' ) && ! str_contains( $body_lower, '<!doctype' ) ) {
+					$wpdb->update(
+						$table,
+						[
+							'status'     => 'failed',
+							'updated_at' => current_time( 'mysql' ),
+						],
+						[ 'url' => $row->url ],
+						[ '%s', '%s' ],
+						[ '%s' ]
+					);
+					continue;
+				}
+			}
+
+			if ( $is_html ) {
+				$home_url = home_url();
 				$body = UrlRewriter::process( $body, $home_url );
 				file_put_contents( $file_absolute, $body );
 

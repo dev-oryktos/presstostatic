@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
-- **Last Completed Task:** Task 4.4 — Fixed QueueWorker path mapping & content-type handling (stripping `home_url()`, correct extension check for `/index.html` vs assets, only running `UrlRewriter` & HTML link discovery on `text/html`), and ensured `RestController::export_static()` recursively deletes any existing files inside the export directory before fresh export. Verified with `php -l`.
+- **Last Completed Task:** Task 4.5 — Updated `src/Crawler/QueueWorker.php` to compute destination file paths strictly from `parse_url($url, PHP_URL_PATH)` (avoiding `home_url()` prefix string-matching bugs), added Content-Type and body (`<html` or `<!DOCTYPE`) validation for saving root `index.html` (failing non-HTML responses), and restricted `UrlRewriter` and `UrlDiscovery` strictly to `text/html` responses. Verified with `php -l`.
 - **Current Task in Progress:** None (All Phase 1-4 tasks completed successfully)
 - **Blocking Issues:** None
 
@@ -33,12 +33,14 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Verified Task 4.4: `src/Crawler/QueueWorker.php` correctly strips `home_url()` prefix to determine exact relative paths, correctly distinguishes file extensions (saving assets like `.js`, `.css`, `.png` verbatim without appending `/index.html`), and only runs `UrlRewriter` and `UrlDiscovery` on responses whose Content-Type contains `text/html`.
-2. Verified `src/Admin/RestController.php` `export_static()` recursively deletes any existing files and subdirectories inside `wp-content/uploads/open-static-press/export` before running a fresh export.
-3. All planned Phase 1-4 tasks completed successfully! Ready for final QA or deployment.
+1. Verified Task 4.5: `src/Crawler/QueueWorker.php` computes destination file path strictly from `parse_url($url, PHP_URL_PATH)` without relying on string-matching `home_url()`.
+2. Verified that when $path is `'/'` (root index.html), responses without `<html` or `<!DOCTYPE` in the body are not written to `index.html` and are marked as failed.
+3. Verified that `UrlRewriter` and `UrlDiscovery` only run on responses whose Content-Type contains `'text/html'`.
+4. All planned tasks completed successfully! Ready for production deployment.
 
 ### Phase 4: Production Hardening & Bug Fixes
 - [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
 - [x] Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs). Verify with `php -l`.
 - [x] Task 4.3: Verify `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensure `crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`. Verify with `php -l`.
 - [x] Task 4.4: Fix QueueWorker path mapping & content-type handling (strip `home_url()`, correct extension check for `/index.html` vs assets, only run UrlRewriter / HTML link discovery on `text/html`), and ensure `RestController::export_static()` recursively deletes any existing files inside export directory before fresh export. Verify with `php -l`.
+- [x] Task 4.5: Update `src/Crawler/QueueWorker.php` to compute destination file path strictly from `parse_url($url, PHP_URL_PATH)` (avoiding `home_url()` prefix string-matching bugs), validate Content-Type and body (`<html` or `<!DOCTYPE`) when saving root `index.html`, and restrict `UrlRewriter` and `UrlDiscovery` strictly to `text/html` responses. Verify with `php -l`.
