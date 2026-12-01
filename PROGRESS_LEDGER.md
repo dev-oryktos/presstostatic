@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Active Phase:** Phase 3 — Dynamic Replacements & Admin UI
-- **Last Completed Task:** Task 3.4 — SSL Verification & Error Reporting Refinement (`UrlDiscovery.php`, `QueueWorker.php`, `RestController.php`, `App.js`)
+- **Last Completed Task:** Task 3.5 — Fixed `ZipDeployer::create_zip()` method call to `ZipDeployer::export()` in `RestController.php` and verified all method signatures, parameter lists, and return types across deployers, search, form handler, and queue worker.
 - **Current Task in Progress:** None
 - **Blocking Issues:** None
 
@@ -33,6 +33,7 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Configured local crawl requests in `QueueWorker.php` to use `apply_filters( 'https_local_ssl_verify', false )` preventing cURL error 60 on LocalWP self-signed certificates.
-2. Updated `RestController.php` and `App.js` to properly catch, return, and display specific `WP_Error` and exception messages instead of generic failure notices.
-3. Verified all PHP files with `php -l` and rebuilt admin UI bundle via `npm run build`.
+1. Fixed undefined method call `ZipDeployer::create_zip()` to `ZipDeployer::export( $zip_filename, $export_dir )` in `RestController.php`.
+2. Added downloadable ZIP URL support to both export and ZIP deployer steps in `RestController.php`.
+3. Verified all static/instance method calls, parameter lists, and return types across `RestController.php`, `ZipDeployer.php`, `GitHubDeployer.php`, `CloudflareDeployer.php`, `SearchIndexGenerator.php`, `FormHandler.php`, and `QueueWorker.php`.
+4. Verified all PHP files with `php -l` and rebuilt admin UI bundle via `npm run build`.

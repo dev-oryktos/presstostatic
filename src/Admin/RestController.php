@@ -176,11 +176,13 @@ final class RestController {
 
 			// Generate ZIP.
 			$zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
-			$zip_result = ZipDeployer::create_zip( $export_dir, $zip_filename );
+			$zip_result = ZipDeployer::export( $zip_filename, $export_dir );
 
 			if ( ! $zip_result ) {
 				return new \WP_Error( 'osp_export_zip_failed', 'Failed to create static export ZIP archive.' );
 			}
+
+			$zip_url = content_url( 'uploads/open-static-press/static-site.zip' );
 
 			return new \WP_REST_Response(
 				[
@@ -189,6 +191,7 @@ final class RestController {
 					'data'    => [
 						'processed'   => $processed,
 						'zip_path'    => $zip_filename,
+						'zip_url'     => $zip_url,
 						'zip_success' => $zip_result,
 					],
 				],
@@ -244,6 +247,12 @@ final class RestController {
 			] );
 			$result = ! is_wp_error( $deploy_result );
 			$message = $result ? 'Successfully deployed to Cloudflare Pages.' : ( $deploy_result->get_error_message() ?? 'Cloudflare deployment failed.' );
+		} elseif ( 'zip' === $deployer_type ) {
+			$zip_filename = WP_CONTENT_DIR . '/uploads/open-static-press/static-site.zip';
+			$zip_result = ZipDeployer::export( $zip_filename, $export_dir );
+			$result = $zip_result;
+			$zip_url = content_url( 'uploads/open-static-press/static-site.zip' );
+			$message = $result ? sprintf( 'ZIP archive created successfully. <a href="%s" target="_blank">Download ZIP</a>', esc_url( $zip_url ) ) : 'Failed to create ZIP archive.';
 		} else {
 			return new \WP_REST_Response(
 				[
