@@ -2,7 +2,7 @@
 /**
  * AdminMenu.php
  *
- * Registers the WordPress admin menu page for Open Static Press.
+ * Registers the WordPress admin menu page for StaticPress.
  *
  * @package OpenStaticPress\Admin
  */
@@ -31,8 +31,8 @@ final class AdminMenu {
 	 */
 	public static function register_menu(): void {
 		add_menu_page(
-			__( 'Open Static Press', 'open-static-press' ),
-			__( 'Static Press', 'open-static-press' ),
+			__( 'StaticPress', 'open-static-press' ),
+			__( 'StaticPress', 'open-static-press' ),
 			'manage_options',
 			'open-static-press',
 			[ self::class, 'render_dashboard' ],

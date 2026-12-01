@@ -1,13 +1,13 @@
 <?php
 /**
- * Plugin Name:       Open Static Press
+ * Plugin Name:       StaticPress
  * Description:       100% open-source static site generator for WordPress with GitHub, Cloudflare Pages, and client-side search included.
  * Version:           0.1.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Open Source Contributors
  * License:           GPL-2.0-or-later
- * Text Domain:       open-static-press
+ * Text Domain:       staticpress
  */
 
 defined( 'ABSPATH' ) || exit;

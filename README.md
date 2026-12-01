@@ -1,6 +1,6 @@
-# Open Static Press
+# StaticPress
 
-**Open Static Press** is a 100% open-source WordPress static site generator that exports your WordPress blog or website into pure, blazing-fast static HTML or a modern **Astro project**, complete with local search indexing (`search-index.json`), async form forwarding, and one-click direct publishing to **GitHub Pages**, **Cloudflare Pages**, or **Netlify**.
+**StaticPress** is a 100% open-source WordPress static site generator that exports your WordPress blog or website into pure, blazing-fast static HTML or a modern **Astro project**, complete with local search indexing (`search-index.json`), async form forwarding, and one-click direct publishing to **GitHub Pages**, **Cloudflare Pages**, or **Netlify**.
 
 ---
 
@@ -35,9 +35,9 @@
 
 ## Installation
 
-1. Download the latest release ZIP from GitHub or clone this repository into your WordPress plugins directory (`wp-content/plugins/open-static-press/`).
+1. Download the latest release ZIP from GitHub or clone this repository into your WordPress plugins directory (`wp-content/plugins/staticpress/`).
 2. Run `composer install` inside the plugin directory to install dependencies (such as Action Scheduler).
-3. Activate **Open Static Press** from the WordPress **Plugins** screen.
+3. Activate **StaticPress** from the WordPress **Plugins** screen.
 4. Navigate to **Static Press** in your WordPress admin menu.
 
 ---

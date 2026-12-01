@@ -314,17 +314,21 @@ final class RestController {
 			] );
 			$result = ! is_wp_error( $deploy_result );
 			$message = $result ? 'Successfully deployed to GitHub.' : ( $deploy_result->get_error_message() ?? 'GitHub deployment failed.' );
-		} elseif ( 'cloudflare' === $deployer_type ) {
-			$token = get_option( 'osp_cf_token', '' );
-			$account_id = get_option( 'osp_cf_account_id', '' );
+		} elseif ( in_array( $deployer_type, [ 'cloudflare', 'cloudflare_workers' ], true ) ) {
+			$token        = get_option( 'osp_cf_token', '' );
+			$account_id   = get_option( 'osp_cf_account_id', '' );
 			$project_name = get_option( 'osp_cf_project', '' );
 			$deploy_result = CloudflareDeployer::deploy( $export_dir, [
 				'api_token'    => $token,
 				'account_id'   => $account_id,
 				'project_name' => $project_name,
+				'mode'         => ( 'cloudflare_workers' === $deployer_type ) ? 'workers' : 'pages',
 			] );
-			$result = ! is_wp_error( $deploy_result );
-			$message = $result ? 'Successfully deployed to Cloudflare Pages.' : ( $deploy_result->get_error_message() ?? 'Cloudflare deployment failed.' );
+			$result   = ! is_wp_error( $deploy_result );
+			$live_url = $result ? ( $deploy_result['url'] ?? '' ) : '';
+			$message  = $result
+				? ( $live_url ? 'Deployed live to Cloudflare: ' . $live_url : 'Successfully deployed to Cloudflare.' )
+				: ( $deploy_result->get_error_message() ?? 'Cloudflare deployment failed.' );
 		} elseif ( 'netlify' === $deployer_type ) {
 			$token = get_option( 'osp_netlify_token', '' );
 			$site_id = get_option( 'osp_netlify_site_id', '' );
@@ -359,6 +363,8 @@ final class RestController {
 				'success'      => $result,
 				'message'      => $message,
 				'download_url' => $download_url,
+				'live_url'     => $live_url ?? '',
+				'live_url'     => $live_url ?? '',
 			],
 			$result ? 200 : 500
 		);

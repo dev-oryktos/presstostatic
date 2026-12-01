@@ -1,10 +1,10 @@
-# Contributing to Open Static Press
+# Contributing to StaticPress
 
-Thank you for your interest in contributing to Open Static Press! We welcome bug reports, pull requests, and feature suggestions.
+Thank you for your interest in contributing to StaticPress! We welcome bug reports, pull requests, and feature suggestions.
 
 ## Development Setup
 
-1. Clone the repository into your WordPress development environment (`wp-content/plugins/open-static-press/`).
+1. Clone the repository into your WordPress development environment (`wp-content/plugins/staticpress/`).
 2. Run `composer install` to install PHP dependencies.
 3. Run `npm install` to install Node dependencies.
 4. Run `npm run build` to compile admin React UI assets.

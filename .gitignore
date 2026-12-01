@@ -1,6 +1,5 @@
 /vendor/
 /node_modules/
-/assets/build/
 .DS_Store
 opencode.json
 .opencode/rate-limit-fallback.json
