@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 1 — Core Database & Crawler Engine
-- **Last Completed Task:** Task 1.3 — Create `src/Crawler/CssAssetExtractor.php` (regex `url(...)` extractor for fonts/backgrounds)
-- **Current Task in Progress:** Task 1.4 — Create `src/Crawler/UrlRewriter.php` (relative/absolute path rewriting & WP head bloat stripper)
+- **Last Completed Task:** Task 1.4 — Create `src/Crawler/UrlRewriter.php` (relative/absolute path rewriting & WP head bloat stripper)
+- **Current Task in Progress:** Task 1.5 — Create `src/Crawler/QueueWorker.php` (Action Scheduler batch processor + SHA-256 incremental hash check)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -18,7 +18,7 @@
 - [x] Task 1.1: Create `src/Database/Schema.php` (`wp_osp_urls` and `wp_osp_jobs` tables via `dbDelta`)
 - [x] Task 1.2: Create `src/Crawler/UrlDiscovery.php` (DOMDocument parser for `<a>`, `<img>`, `<link>`, `<script>`)
 - [x] Task 1.3: Create `src/Crawler/CssAssetExtractor.php` (regex `url(...)` extractor for fonts/backgrounds)
-- [ ] Task 1.4: Create `src/Crawler/UrlRewriter.php` (relative/absolute path rewriting & WP head bloat stripper)
+- [x] Task 1.4: Create `src/Crawler/UrlRewriter.php` (relative/absolute path rewriting & WP head bloat stripper)
 - [ ] Task 1.5: Create `src/Crawler/QueueWorker.php` (Action Scheduler batch processor + SHA-256 incremental hash check)
 
 ### Phase 2: Exporters & Deployers
@@ -32,5 +32,5 @@
 - [ ] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 
 ## Handoff Notes for Next Agent
-1. Implement `src/Crawler/UrlRewriter.php`. Handles rewriting absolute site URLs to relative paths or static assets during export and stripping unnecessary WordPress head bloat (e.g., WP emoji scripts, rest-api links).
+1. Implement `src/Crawler/QueueWorker.php`. Integrate with Action Scheduler to batch-process queued URLs from `wp_osp_urls`, fetch page content via WordPress HTTP API, compute SHA-256 incremental hashes to detect changes, and discover new child links/assets.
 2. Verify PHP syntax with `php -l` after adding new PHP files, then update ledger and commit.
