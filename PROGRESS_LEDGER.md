@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 1 — Core Database & Crawler Engine
-- **Last Completed Task:** Task 1.5 — Create `src/Crawler/QueueWorker.php` (Action Scheduler batch processor + SHA-256 incremental hash check)
-- **Current Task in Progress:** Task 2.1 — Create `src/Deployers/ZipDeployer.php` (`ZipArchive` exporter)
+- **Last Completed Task:** Task 2.1 — Create `src/Deployers/ZipDeployer.php` (`ZipArchive` exporter)
+- **Current Task in Progress:** Task 2.2 — Create `src/Deployers/GitHubDeployer.php` (GitHub Trees API batch commit uploader)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -22,7 +22,7 @@
 - [x] Task 1.5: Create `src/Crawler/QueueWorker.php` (Action Scheduler batch processor + SHA-256 incremental hash check)
 
 ### Phase 2: Exporters & Deployers
-- [ ] Task 2.1: Create `src/Deployers/ZipDeployer.php` (`ZipArchive` exporter)
+- [x] Task 2.1: Create `src/Deployers/ZipDeployer.php` (`ZipArchive` exporter)
 - [ ] Task 2.2: Create `src/Deployers/GitHubDeployer.php` (GitHub Trees API batch commit uploader)
 - [ ] Task 2.3: Create `src/Deployers/CloudflareDeployer.php` (Cloudflare Pages Direct Upload API)
 
@@ -32,6 +32,6 @@
 - [ ] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 
 ## Handoff Notes for Next Agent
-1. `src/Crawler/QueueWorker.php` audited and verified (Action Scheduler batch hooks + SHA-256 incremental hash check). Tasks 1.1 through 1.5 are fully checked off.
-2. Implement `src/Deployers/ZipDeployer.php`. Uses `ZipArchive` to bundle crawled static files into an exportable zip archive for download.
+1. `src/Deployers/ZipDeployer.php` created and verified with `php -l`. Implements `ZipArchive` recursive directory packaging into a zip archive.
+2. Implement Task 2.2: Create `src/Deployers/GitHubDeployer.php` (GitHub Trees API batch commit uploader).
 3. Verify PHP syntax with `php -l` after adding new PHP files, then update ledger and commit.
