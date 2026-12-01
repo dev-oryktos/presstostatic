@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 3 — Dynamic Replacements & Admin UI
-- **Last Completed Task:** Task 3.1 — Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle)
-- **Current Task in Progress:** Task 3.2 — Create `src/Features/FormHandler.php` (Static JS webhook forwarder)
+- **Last Completed Task:** Task 3.2 — Create `src/Features/FormHandler.php` (Static JS webhook forwarder)
+- **Current Task in Progress:** Task 3.3 — Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -28,10 +28,10 @@
 
 ### Phase 3: Dynamic Replacements & Admin UI
 - [x] Task 3.1: Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle)
-- [ ] Task 3.2: Create `src/Features/FormHandler.php` (Static JS webhook forwarder)
+- [x] Task 3.2: Create `src/Features/FormHandler.php` (Static JS webhook forwarder)
 - [ ] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 
 ## Handoff Notes for Next Agent
-1. `src/Features/SearchIndexGenerator.php` created and verified with `php -l`. Generates `search-index.json` and a lightweight frontend search script asset.
-2. Implement Task 3.2: Create `src/Features/FormHandler.php` (Static JS webhook forwarder for static contact forms).
+1. `src/Features/FormHandler.php` created and verified with `php -l`. Intercepts static form submissions and forwards them asynchronously via fetch to a configured webhook endpoint, generating `/assets/osp-form-handler.js`.
+2. Implement Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`).
 3. Verify PHP syntax with `php -l` and JS build with `npm run build` after changes, then update ledger and commit.
