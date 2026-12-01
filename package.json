@@ -1,0 +1,12 @@
+{
+  "name": "open-static-press",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "wp-scripts build src/Admin/ui/index.js --output-path=assets/build",
+    "start": "wp-scripts start src/Admin/ui/index.js --output-path=assets/build"
+  },
+  "devDependencies": {
+    "@wordpress/scripts": "^30.0.0"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "agency/open-static-press",
+  "description": "Open-source static site generator for WordPress with zero paid tiers.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "autoload": {
+    "psr-4": {
+      "OpenStaticPress\\": "src/"
+    }
+  },
+  "require": {
+    "php": ">=8.1",
+    "woocommerce/action-scheduler": "^3.8"
+  },
+  "require-dev": {
+    "humbug/php-scoper": "^0.18",
+    "wp-coding-standards/wpcs": "^3.1"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  }
+}

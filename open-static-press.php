@@ -1,0 +1,31 @@
+<?php
+/**
+ * Plugin Name:       Open Static Press
+ * Description:       100% open-source static site generator for WordPress with GitHub, Cloudflare Pages, and client-side search included.
+ * Version:           0.1.0
+ * Requires at least: 6.4
+ * Requires PHP:      8.1
+ * Author:            Open Source Contributors
+ * License:           GPL-2.0-or-later
+ * Text Domain:       open-static-press
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+define( 'OSP_VERSION', '0.1.0' );
+define( 'OSP_PATH', plugin_dir_path( __FILE__ ) );
+define( 'OSP_URL', plugin_dir_url( __FILE__ ) );
+
+if ( file_exists( OSP_PATH . 'vendor/autoload.php' ) ) {
+	require_once OSP_PATH . 'vendor/autoload.php';
+}
+
+if ( file_exists( OSP_PATH . 'vendor/woocommerce/action-scheduler/action-scheduler.php' ) ) {
+	require_once OSP_PATH . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
+}
+
+register_activation_hook( __FILE__, function () {
+	if ( class_exists( 'OpenStaticPress\\Database\\Schema' ) ) {
+		\OpenStaticPress\Database\Schema::create_tables();
+	}
+} );
