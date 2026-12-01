@@ -74,13 +74,41 @@ final class UrlRewriter {
 		$site_url = rtrim( $site_url, '/' );
 		$target_url = rtrim( $target_url, '/' );
 
-		// If target URL is empty, we can convert absolute site URLs to root-relative or leave domain-relative
-		// For static sites, absolute paths matching $site_url can be replaced with $target_url (or relative).
-		if ( $target_url !== '' && $target_url !== $site_url ) {
-			// Replace escaped and unescaped variants
-			$html = str_replace( $site_url, $target_url, $html );
-			$html = str_replace( str_replace( 'https://', 'http://', $site_url ), str_replace( 'https://', 'http://', $target_url ), $html );
+		$parsed_site = parse_url( $site_url );
+		$site_host = $parsed_site['host'] ?? '';
+
+		// Hosts to match: site host, localhost, 127.0.0.1
+		$hosts_to_match = [];
+		if ( $site_host !== '' ) {
+			$hosts_to_match[] = preg_quote( $site_host, '/' );
 		}
+		$hosts_to_match[] = 'localhost';
+		$hosts_to_match[] = '127\.0\.0\.1';
+		$hosts_pattern = implode( '|', array_unique( $hosts_to_match ) );
+
+		// 1. Rewrite ALL internal URLs matching the site's host OR localhost/127.0.0.1 (regardless of http/https scheme or port) into root-relative paths.
+		$regex = '/(https?:\/\/)?(' . $hosts_pattern . ')(?::\d+)?(\/[^"\' >]*)?(\?[^"\' >]*)?/i';
+
+		$html = preg_replace_callback( $regex, function( $matches ) use ( $target_url ) {
+			$scheme = $matches[1] ?? '';
+			$host = $matches[2] ?? '';
+			$path = $matches[3] ?? '/';
+			if ( $path === '' ) {
+				$path = '/';
+			}
+			$query = $matches[4] ?? '';
+
+			if ( $target_url !== '' ) {
+				return rtrim( $target_url, '/' ) . $path . $query;
+			}
+
+			return $path . $query;
+		}, $html );
+
+		// 2. Strip query strings like ?ver=1.0.0 from static asset URLs (.css, .js, .png, .jpg, .webp, .svg, .woff2) so they load cleanly on any static web server.
+		$asset_exts_pattern = '\.(css|js|png|jpg|jpeg|webp|svg|woff|woff2|ttf|eot)';
+		$asset_regex = '/(["\'])([^"\']+' . $asset_exts_pattern . ')\?[^"\']*(["\'])/i';
+		$html = preg_replace( $asset_regex, '$1$2$3', $html );
 
 		return $html;
 	}

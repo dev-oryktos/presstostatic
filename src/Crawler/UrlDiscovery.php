@@ -152,21 +152,21 @@ final class UrlDiscovery {
 		$url_scheme = $parsed_url['scheme'] ?? null;
 		$url_host = $parsed_url['host'] ?? null;
 
-		// If absolute URL, verify host matches base host (reject external hosts like fonts.googleapis.com)
-		if ( $url_scheme !== null ) {
-			if ( $url_host === null || strcasecmp( $url_host, $base_host ) !== 0 ) {
-				return '';
-			}
-			return $url;
-		}
-
-		// Protocol-relative URL
+		// Protocol-relative URL starting with '//'
 		if ( str_starts_with( $url, '//' ) ) {
 			$host = $parsed_url['host'] ?? '';
 			if ( $host === '' || strcasecmp( $host, $base_host ) !== 0 ) {
 				return '';
 			}
 			return $scheme . ':' . $url;
+		}
+
+		// If absolute URL, verify host matches base host (reject external hosts like fonts.googleapis.com)
+		if ( $url_scheme !== null ) {
+			if ( $url_host === null || strcasecmp( $url_host, $base_host ) !== 0 ) {
+				return '';
+			}
+			return $url;
 		}
 
 		// Root-relative URL

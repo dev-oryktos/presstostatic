@@ -94,68 +94,39 @@ final class QueueWorker {
 			return 0;
 		}
 
-		$rows = $wpdb->get_results(
-			$wpdb->prepare( "SELECT url FROM {$table} WHERE status = 'pending' LIMIT %d", $limit )
-		);
-
-		if ( empty( $rows ) ) {
-			return 0;
-		}
-
-		$processed = 0;
+		$total_processed = 0;
 		$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
 		if ( ! is_dir( $export_dir ) ) {
 			wp_mkdir_p( $export_dir );
 		}
 
-		foreach ( $rows as $row ) {
-			// Fetch and save static file to export directory
-			$ssl_verify = apply_filters( 'https_local_ssl_verify', false );
-			$response = wp_remote_get( $row->url, [
-				'timeout'   => 30,
-				'sslverify' => $ssl_verify,
-			] );
-
-			if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
-				$wpdb->update(
-					$table,
-					[
-						'status'     => 'failed',
-						'updated_at' => current_time( 'mysql' ),
-					],
-					[ 'url' => $row->url ],
-					[ '%s', '%s' ],
-					[ '%s' ]
-				);
-				continue;
+		// Continue batch loop until SELECT COUNT(*) FROM wp_osp_urls WHERE status='pending' equals 0 (or safety max iterations/limit)
+		while ( true ) {
+			$pending_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'pending'" );
+			if ( $pending_count === 0 ) {
+				break;
 			}
 
-			$body = wp_remote_retrieve_body( $response );
-			$content_hash = hash( 'sha256', $body );
+			$batch_limit = min( $limit, $pending_count );
+			$rows = $wpdb->get_results(
+				$wpdb->prepare( "SELECT url FROM {$table} WHERE status = 'pending' LIMIT %d", $batch_limit )
+			);
 
-			// Determine relative path for saving file strictly from parse_url($url, PHP_URL_PATH)
-			$path = parse_url( $row->url, PHP_URL_PATH ) ?: '/';
-			if ( $path === '/' || substr( $path, -1 ) === '/' ) {
-				$file_relative = rtrim( $path, '/' ) . '/index.html';
-			} elseif ( pathinfo( $path, PATHINFO_EXTENSION ) === '' ) {
-				$file_relative = $path . '/index.html';
-			} else {
-				$file_relative = $path;
+			if ( empty( $rows ) ) {
+				break;
 			}
 
-			$file_absolute = $export_dir . $file_relative;
-			$file_dir = dirname( $file_absolute );
-			if ( ! is_dir( $file_dir ) ) {
-				wp_mkdir_p( $file_dir );
-			}
+			$batch_processed = 0;
 
-			$content_type = wp_remote_retrieve_header( $response, 'content-type' );
-			$is_html = is_string( $content_type ) && str_contains( strtolower( $content_type ), 'text/html' );
+			foreach ( $rows as $row ) {
+				// Fetch and save static file to export directory
+				$ssl_verify = apply_filters( 'https_local_ssl_verify', false );
+				$response = wp_remote_get( $row->url, [
+					'timeout'   => 30,
+					'sslverify' => $ssl_verify,
+				] );
 
-			// Check HTTP Content-Type header AND body content: if $path is '/' (root index.html) and response does not contain '<html' or '<!DOCTYPE' (case-insensitive), DO NOT write it to index.html—log it as failed instead.
-			if ( $path === '/' ) {
-				$body_lower = strtolower( $body );
-				if ( ! str_contains( $body_lower, '<html' ) && ! str_contains( $body_lower, '<!doctype' ) ) {
+				if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
 					$wpdb->update(
 						$table,
 						[
@@ -166,54 +137,103 @@ final class QueueWorker {
 						[ '%s', '%s' ],
 						[ '%s' ]
 					);
+					$batch_processed++;
+					$total_processed++;
 					continue;
 				}
-			}
 
-			if ( $is_html ) {
-				$home_url = home_url();
-				$body = UrlRewriter::process( $body, $home_url );
-				file_put_contents( $file_absolute, $body );
+				$body = wp_remote_retrieve_body( $response );
+				$content_hash = hash( 'sha256', $body );
 
-				$wpdb->update(
-					$table,
-					[
-						'status'          => 'completed',
-						'content_hash'    => $content_hash,
-						'last_crawled_at' => current_time( 'mysql' ),
-						'updated_at'      => current_time( 'mysql' ),
-					],
-					[ 'url' => $row->url ],
-					[ '%s', '%s', '%s', '%s' ],
-					[ '%s' ]
-				);
-
-				// Discover child links if HTML
-				$discovered = UrlDiscovery::discover( $body, $row->url );
-				foreach ( $discovered as $item ) {
-					self::schedule_url( $item['url'], $item['type'] );
+				// Determine relative path for saving file strictly from parse_url($url, PHP_URL_PATH)
+				$path = parse_url( $row->url, PHP_URL_PATH ) ?: '/';
+				if ( $path === '/' || substr( $path, -1 ) === '/' ) {
+					$file_relative = rtrim( $path, '/' ) . '/index.html';
+				} elseif ( pathinfo( $path, PATHINFO_EXTENSION ) === '' ) {
+					$file_relative = $path . '/index.html';
+				} else {
+					$file_relative = $path;
 				}
-			} else {
-				file_put_contents( $file_absolute, $body );
 
-				$wpdb->update(
-					$table,
-					[
-						'status'          => 'completed',
-						'content_hash'    => $content_hash,
-						'last_crawled_at' => current_time( 'mysql' ),
-						'updated_at'      => current_time( 'mysql' ),
-					],
-					[ 'url' => $row->url ],
-					[ '%s', '%s', '%s', '%s' ],
-					[ '%s' ]
-				);
+				$file_absolute = $export_dir . $file_relative;
+				$file_dir = dirname( $file_absolute );
+				if ( ! is_dir( $file_dir ) ) {
+					wp_mkdir_p( $file_dir );
+				}
+
+				$content_type = wp_remote_retrieve_header( $response, 'content-type' );
+				$is_html = is_string( $content_type ) && str_contains( strtolower( $content_type ), 'text/html' );
+
+				// Check HTTP Content-Type header AND body content: if $path is '/' (root index.html) and response does not contain '<html' or '<!DOCTYPE' (case-insensitive), DO NOT write it to index.html—log it as failed instead.
+				if ( $path === '/' ) {
+					$body_lower = strtolower( $body );
+					if ( ! str_contains( $body_lower, '<html' ) && ! str_contains( $body_lower, '<!doctype' ) ) {
+						$wpdb->update(
+							$table,
+							[
+								'status'     => 'failed',
+								'updated_at' => current_time( 'mysql' ),
+							],
+							[ 'url' => $row->url ],
+							[ '%s', '%s' ],
+							[ '%s' ]
+						);
+						$batch_processed++;
+						$total_processed++;
+						continue;
+					}
+				}
+
+				if ( $is_html ) {
+					$home_url = home_url();
+					$body = UrlRewriter::process( $body, $home_url );
+					file_put_contents( $file_absolute, $body );
+
+					$wpdb->update(
+						$table,
+						[
+							'status'          => 'completed',
+							'content_hash'    => $content_hash,
+							'last_crawled_at' => current_time( 'mysql' ),
+							'updated_at'      => current_time( 'mysql' ),
+						],
+						[ 'url' => $row->url ],
+						[ '%s', '%s', '%s', '%s' ],
+						[ '%s' ]
+					);
+
+					// Discover child links if HTML, ensuring all internal URLs returned are inserted into wp_osp_urls with status='pending' (ignoring duplicates)
+					$discovered = UrlDiscovery::discover( $body, $row->url );
+					foreach ( $discovered as $item ) {
+						self::schedule_url( $item['url'], $item['type'] );
+					}
+				} else {
+					file_put_contents( $file_absolute, $body );
+
+					$wpdb->update(
+						$table,
+						[
+							'status'          => 'completed',
+							'content_hash'    => $content_hash,
+							'last_crawled_at' => current_time( 'mysql' ),
+							'updated_at'      => current_time( 'mysql' ),
+						],
+						[ 'url' => $row->url ],
+						[ '%s', '%s', '%s', '%s' ],
+						[ '%s' ]
+					);
+				}
+
+				$batch_processed++;
+				$total_processed++;
 			}
 
-			$processed++;
+			if ( $batch_processed === 0 ) {
+				break;
+			}
 		}
 
-		return $processed;
+		return $total_processed;
 	}
 
 }
