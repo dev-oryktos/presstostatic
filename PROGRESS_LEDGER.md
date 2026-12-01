@@ -10,7 +10,7 @@
 - **Namespace:** `OpenStaticPress\` mapped to `src/`
 - **Queue Engine:** `woocommerce/action-scheduler` bundled via Composer
 - **Admin UI:** `@wordpress/scripts` compiling `src/Admin/ui/index.js` -> `assets/build/`
-- **Local WP Symlink Target:** Ready to link to LocalWP `wp-content/plugins/open-static-press`
+- **Local WP Symlink Target:** Linked to `~/Local Sites/solara/app/public/wp-content/plugins/open-static-press`
 
 ## Task Checklist
 ### Phase 1: Core Database & Crawler
