@@ -24,6 +24,10 @@ if ( file_exists( OSP_PATH . 'vendor/woocommerce/action-scheduler/action-schedul
 	require_once OSP_PATH . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
 }
 
+if ( class_exists( 'OpenStaticPress\\Crawler\\QueueWorker' ) ) {
+	\OpenStaticPress\Crawler\QueueWorker::init();
+}
+
 if ( class_exists( 'OpenStaticPress\\Admin\\AdminMenu' ) ) {
 	\OpenStaticPress\Admin\AdminMenu::init();
 }

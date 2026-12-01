@@ -218,16 +218,24 @@ final class RestController {
 			$token = get_option( 'osp_github_token', '' );
 			$repo = get_option( 'osp_github_repo', '' );
 			$branch = get_option( 'osp_github_branch', 'main' );
-			$deployer = new GitHubDeployer( $token, $repo, $branch );
-			$result = $deployer->deploy( $export_dir );
-			$message = $result ? 'Successfully deployed to GitHub.' : 'GitHub deployment failed.';
+			$deploy_result = GitHubDeployer::deploy( $export_dir, [
+				'token'  => $token,
+				'repo'   => $repo,
+				'branch' => $branch,
+			] );
+			$result = ! is_wp_error( $deploy_result );
+			$message = $result ? 'Successfully deployed to GitHub.' : ( $deploy_result->get_error_message() ?? 'GitHub deployment failed.' );
 		} elseif ( 'cloudflare' === $deployer_type ) {
 			$token = get_option( 'osp_cf_token', '' );
 			$account_id = get_option( 'osp_cf_account_id', '' );
 			$project_name = get_option( 'osp_cf_project', '' );
-			$deployer = new CloudflareDeployer( $token, $account_id, $project_name );
-			$result = $deployer->deploy( $export_dir );
-			$message = $result ? 'Successfully deployed to Cloudflare Pages.' : 'Cloudflare deployment failed.';
+			$deploy_result = CloudflareDeployer::deploy( $export_dir, [
+				'api_token'    => $token,
+				'account_id'   => $account_id,
+				'project_name' => $project_name,
+			] );
+			$result = ! is_wp_error( $deploy_result );
+			$message = $result ? 'Successfully deployed to Cloudflare Pages.' : ( $deploy_result->get_error_message() ?? 'Cloudflare deployment failed.' );
 		} else {
 			return new \WP_REST_Response(
 				[

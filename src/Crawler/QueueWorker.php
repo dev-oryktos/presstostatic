@@ -70,94 +70,110 @@ final class QueueWorker {
 	}
 
 	/**
-	 * Process a single URL batch item from Action Scheduler.
+	 * Discover home URL and queue initial crawl.
 	 *
-	 * @param string $url The URL to process.
-	 * @return void
+	 * @param string $home_url Home URL to crawl.
+	 * @return int Number of URLs queued.
 	 */
-	public static function process_url_batch( string $url ): void {
+	public static function discover_and_queue( string $home_url ): int {
+		$scheduled = self::schedule_url( $home_url, 'page' );
+		return $scheduled !== false ? 1 : 0;
+	}
+
+	/**
+	 * Process a batch of pending queue items.
+	 *
+	 * @param int $limit Maximum items to process.
+	 * @return int Number of items processed.
+	 */
+	public static function process_batch( int $limit = 50 ): int {
 		global $wpdb;
 		$table = $wpdb->prefix . 'osp_urls';
 
-		$row = $wpdb->get_row(
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE url = %s", $url )
-		);
-
-		if ( ! $row ) {
-			return;
+		if ( $wpdb->get_var( "SHOW TABLES LIKE '$table'" ) !== $table ) {
+			return 0;
 		}
 
-		$wpdb->update(
-			$table,
-			[
-				'status'     => 'processing',
-				'updated_at' => current_time( 'mysql' ),
-			],
-			[ 'id' => $row->id ],
-			[ '%s', '%s' ],
-			[ '%d' ]
+		$rows = $wpdb->get_results(
+			$wpdb->prepare( "SELECT url FROM {$table} WHERE status = 'pending' LIMIT %d", $limit )
 		);
 
-		// Use WordPress HTTP API to fetch content
-		$response = wp_remote_get( $url, [
-			'timeout'   => 30,
-			'sslverify' => false,
-		] );
+		if ( empty( $rows ) ) {
+			return 0;
+		}
 
-		if ( is_wp_error( $response ) ) {
+		$processed = 0;
+		$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
+		if ( ! is_dir( $export_dir ) ) {
+			wp_mkdir_p( $export_dir );
+		}
+
+		foreach ( $rows as $row ) {
+			// Fetch and save static file to export directory
+			$response = wp_remote_get( $row->url, [
+				'timeout'   => 30,
+				'sslverify' => false,
+			] );
+
+			if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
+				$wpdb->update(
+					$table,
+					[
+						'status'     => 'failed',
+						'updated_at' => current_time( 'mysql' ),
+					],
+					[ 'url' => $row->url ],
+					[ '%s', '%s' ],
+					[ '%s' ]
+				);
+				continue;
+			}
+
+			$body = wp_remote_retrieve_body( $response );
+			$content_hash = hash( 'sha256', $body );
+
+			// Determine relative path for saving file
+			$parsed = parse_url( $row->url );
+			$path = $parsed['path'] ?? '/';
+			if ( $path === '/' || $path === '' ) {
+				$file_relative = '/index.html';
+			} else {
+				$file_relative = rtrim( $path, '/' );
+				if ( ! pathinfo( $file_relative, PATHINFO_EXTENSION ) ) {
+					$file_relative .= '/index.html';
+				}
+			}
+
+			$file_absolute = $export_dir . $file_relative;
+			$file_dir = dirname( $file_absolute );
+			if ( ! is_dir( $file_dir ) ) {
+				wp_mkdir_p( $file_dir );
+			}
+			file_put_contents( $file_absolute, $body );
+
 			$wpdb->update(
 				$table,
 				[
-					'status'     => 'failed',
-					'updated_at' => current_time( 'mysql' ),
+					'status'          => 'completed',
+					'content_hash'    => $content_hash,
+					'last_crawled_at' => current_time( 'mysql' ),
+					'updated_at'      => current_time( 'mysql' ),
 				],
-				[ 'id' => $row->id ],
-				[ '%s', '%s' ],
-				[ '%d' ]
+				[ 'url' => $row->url ],
+				[ '%s', '%s', '%s', '%s' ],
+				[ '%s' ]
 			);
-			return;
-		}
 
-		$code = wp_remote_retrieve_response_code( $response );
-		if ( $code !== 200 ) {
-			$wpdb->update(
-				$table,
-				[
-					'status'     => 'failed',
-					'updated_at' => current_time( 'mysql' ),
-				],
-				[ 'id' => $row->id ],
-				[ '%s', '%s' ],
-				[ '%d' ]
-			);
-			return;
-		}
-
-		$body = wp_remote_retrieve_body( $response );
-		$content_hash = hash( 'sha256', $body );
-
-		// Check incremental hash change
-		$needs_discovery = ( $row->content_hash !== $content_hash );
-
-		$wpdb->update(
-			$table,
-			[
-				'status'           => 'completed',
-				'content_hash'     => $content_hash,
-				'last_crawled_at'  => current_time( 'mysql' ),
-				'updated_at'       => current_time( 'mysql' ),
-			],
-			[ 'id' => $row->id ],
-			[ '%s', '%s', '%s', '%s' ],
-			[ '%d' ]
-		);
-
-		// If page type and content changed or newly crawled, discover child links/assets
-		if ( $row->type === 'page' && $needs_discovery ) {
-			$discovered = UrlDiscovery::discover( $body, $url );
+			// Discover child links if HTML
+			$discovered = UrlDiscovery::discover( $body, $row->url );
 			foreach ( $discovered as $item ) {
 				self::schedule_url( $item['url'], $item['type'] );
 			}
+
+			$processed++;
 		}
+
+		return $processed;
 	}
+
 }
