@@ -6,3 +6,4 @@ opencode.json
 .opencode/rate-limit-fallback.json
 scripts/gemini-guard-proxy.mjs
 run-agent.sh
+auto-build.sh

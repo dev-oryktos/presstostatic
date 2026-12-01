@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 1 — Core Database & Crawler Engine
-- **Last Completed Task:** Task 2.2 — Create `src/Deployers/GitHubDeployer.php` (GitHub Trees API batch commit uploader)
-- **Current Task in Progress:** Task 2.3 — Create `src/Deployers/CloudflareDeployer.php` (Cloudflare Pages Direct Upload API)
+- **Last Completed Task:** Task 2.3 — Create `src/Deployers/CloudflareDeployer.php` (Cloudflare Pages Direct Upload API)
+- **Current Task in Progress:** Task 3.1 — Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -24,7 +24,7 @@
 ### Phase 2: Exporters & Deployers
 - [x] Task 2.1: Create `src/Deployers/ZipDeployer.php` (`ZipArchive` exporter)
 - [x] Task 2.2: Create `src/Deployers/GitHubDeployer.php` (GitHub Trees API batch commit uploader)
-- [ ] Task 2.3: Create `src/Deployers/CloudflareDeployer.php` (Cloudflare Pages Direct Upload API)
+- [x] Task 2.3: Create `src/Deployers/CloudflareDeployer.php` (Cloudflare Pages Direct Upload API)
 
 ### Phase 3: Dynamic Replacements & Admin UI
 - [ ] Task 3.1: Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle)
@@ -32,6 +32,6 @@
 - [ ] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
 
 ## Handoff Notes for Next Agent
-1. `src/Deployers/GitHubDeployer.php` created and verified with `php -l`. Implements GitHub Trees API batch commit uploader using WordPress HTTP API (`wp_remote_get`, `wp_remote_post`, `wp_remote_request`).
-2. Implement Task 2.3: Create `src/Deployers/CloudflareDeployer.php` (Cloudflare Pages Direct Upload API).
-3. Verify PHP syntax with `php -l` after adding new PHP files, then update ledger and commit.
+1. `src/Deployers/CloudflareDeployer.php` created and verified with `php -l`. Implements Cloudflare Pages Direct Upload API using WordPress HTTP API (`wp_remote_get`, `wp_remote_post`).
+2. Implement Task 3.1: Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle).
+3. Verify PHP syntax with `php -l` and JS build with `npm run build` after changes, then update ledger and commit.
