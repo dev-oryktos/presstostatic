@@ -29,7 +29,7 @@
 ### Phase 3: Dynamic Replacements & Admin UI
 - [x] Task 3.1: Create `src/Features/SearchIndexGenerator.php` (`search-index.json` + Fuse.js/Pagefind frontend bundle)
 - [x] Task 3.2: Create `src/Features/FormHandler.php` (Static JS webhook forwarder)
-- [x] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`)
+- [x] Task 3.3: Create REST API endpoints (`src/Admin/RestController.php`) & React Dashboard (`src/Admin/ui/`) (Verified QueueWorker integration, hook init, and deployers usage)
 
 ## Handoff Notes for Next Agent
 1. `src/Features/FormHandler.php` created and verified with `php -l`. Intercepts static form submissions and forwards them asynchronously via fetch to a configured webhook endpoint, generating `/assets/osp-form-handler.js`.
