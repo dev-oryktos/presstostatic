@@ -2,8 +2,8 @@
 
 ## Current Status
 - **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
-- **Last Completed Task:** Task 4.6 — Updated `src/Admin/RestController.php` (`start_crawl()`) to delete stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verified with `php -l`.
-- **Current Task in Progress:** None (All Phase 1-4 tasks completed successfully)
+- **Last Completed Task:** Task 5.1 — Created `src/Features/AstroGenerator.php` to convert crawled static export directories into valid Astro projects (`package.json`, `astro.config.mjs`, `src/layouts/BaseLayout.astro`, `src/pages/**/*.astro` with HTML parsing, and `public/` assets). Verified with `php -l`.
+- **Current Task in Progress:** None (Ready for Task 5.2)
 - **Blocking Issues:** None
 
 ## Architecture Decisions & State
@@ -33,8 +33,8 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Completed Task 4.6: Updated `src/Admin/RestController.php` (`start_crawl()`) to delete stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verified with `php -l`.
-2. All Phase 1, Phase 2, Phase 3, and Phase 4 production hardening tasks completed successfully!
+1. Completed Task 5.1: Created `src/Features/AstroGenerator.php` to convert crawled static export directories into valid Astro projects (`package.json`, `astro.config.mjs`, `src/layouts/BaseLayout.astro`, `src/pages/**/*.astro` with HTML parsing, and `public/` assets). Verified with `php -l`.
+2. Next Task to execute: Task 5.2 (`src/Deployers/NetlifyDeployer.php`).
 
 ### Phase 4: Production Hardening & Bug Fixes
 - [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
@@ -46,7 +46,7 @@
 - [x] Task 4.6: Update `src/Admin/RestController.php` (`start_crawl()`): delete any stale rows in `wp_osp_urls` whose host does not match `parse_url(home_url(), PHP_URL_HOST)` or whose path contains `/css2`, `/wp-json`, or `/xmlrpc.php` before resetting remaining rows to `pending`. Verify with `php -l`.
 
 ### Phase 5: Astro Project Export & One-Click Cloud Deployments
-- [ ] Task 5.1: Create `src/Features/AstroGenerator.php` that converts the crawled static export directory into a valid Astro project (`package.json`, `astro.config.mjs`, `src/layouts/BaseLayout.astro`, `src/pages/**/*.astro` using `set:html` or `is:raw` safely, and `public/` for all assets and `search-index.json`). Verify with `php -l`.
+- [x] Task 5.1: Create `src/Features/AstroGenerator.php` that converts the crawled static export directory into a valid Astro project (`package.json`, `astro.config.mjs`, `src/layouts/BaseLayout.astro`, `src/pages/**/*.astro` using `set:html` or `is:raw` safely, and `public/` for all assets and `search-index.json`). Verify with `php -l`.
 - [ ] Task 5.2: Create `src/Deployers/NetlifyDeployer.php` that uploads `static-site.zip` directly to `https://api.netlify.com/api/v1/sites/{site_id}/deploys` with `Content-Type: application/zip` and `Authorization: Bearer {token}`, returning the live deployment URL. Verify with `php -l`.
 - [ ] Task 5.3: Harden `src/Deployers/GitHubDeployer.php` and `src/Deployers/CloudflareDeployer.php` so both accept the export directory path cleanly, push all files atomically, and return the live deployment/commit URL with descriptive error handling. Verify with `php -l`.
 - [ ] Task 5.4: Update `src/Admin/RestController.php` to support `export_format` (`html` or `astro`), `deploy_target` (`zip`, `github`, `cloudflare`, `netlify`), saved deployment credentials in `wp_options` (`osp_deploy_settings`), and an optional `auto_deploy_on_save` (`save_post` hook) toggle. Verify with `php -l`.
