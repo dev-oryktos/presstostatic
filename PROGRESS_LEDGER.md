@@ -2,7 +2,7 @@
 
 ## Current Status
 - **Active Phase:** Phase 3 — Dynamic Replacements & Admin UI
-- **Last Completed Task:** Task 3.5 — Fixed `ZipDeployer::create_zip()` method call to `ZipDeployer::export()` in `RestController.php` and verified all method signatures, parameter lists, and return types across deployers, search, form handler, and queue worker.
+- **Last Completed Task:** Task 3.6 — Reset URLs to 'pending' on Discovery, verified QueueWorker batch export updates status to 'completed' / writes static files, and returned separate `download_url` JSON field with clickable React `<a href={downloadUrl} download>Download ZIP</a>` link in `App.js`.
 - **Current Task in Progress:** None
 - **Blocking Issues:** None
 
@@ -33,7 +33,7 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Fixed undefined method call `ZipDeployer::create_zip()` to `ZipDeployer::export( $zip_filename, $export_dir )` in `RestController.php`.
-2. Added downloadable ZIP URL support to both export and ZIP deployer steps in `RestController.php`.
-3. Verified all static/instance method calls, parameter lists, and return types across `RestController.php`, `ZipDeployer.php`, `GitHubDeployer.php`, `CloudflareDeployer.php`, `SearchIndexGenerator.php`, `FormHandler.php`, and `QueueWorker.php`.
+1. Updated `RestController::crawl()` (`start_crawl()`) to reset any previously 'failed' or 'completed' URLs in `wp_osp_urls` back to 'pending' so re-running discovery re-crawls all URLs cleanly.
+2. Verified `QueueWorker::process_batch()` updates row statuses to 'completed' and writes each fetched HTML/asset file into the export directory (`WP_CONTENT_DIR/uploads/open-static-press/export`).
+3. Separated `download_url` into its own JSON field in `RestController::deploy_site()` and updated `App.js` to render a clean, clickable `<a href={downloadUrl} download>Download ZIP</a>` link button instead of raw HTML.
 4. Verified all PHP files with `php -l` and rebuilt admin UI bundle via `npm run build`.

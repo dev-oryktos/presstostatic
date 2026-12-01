@@ -15,6 +15,7 @@ export default function App() {
     });
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState('');
+    const [downloadUrl, setDownloadUrl] = useState('');
 
     const fetchStatus = () => {
         apiFetch({ path: '/open-static-press/v1/status' })
@@ -59,6 +60,7 @@ export default function App() {
     const handleCrawl = () => {
         setLoading(true);
         setMessage('Starting crawl discovery...');
+        setDownloadUrl('');
         apiFetch({ path: '/open-static-press/v1/crawl', method: 'POST' })
             .then(res => {
                 setMessage(res.message);
@@ -75,9 +77,13 @@ export default function App() {
     const handleExport = () => {
         setLoading(true);
         setMessage('Generating static export, search index & form handlers...');
+        setDownloadUrl('');
         apiFetch({ path: '/open-static-press/v1/export', method: 'POST' })
             .then(res => {
                 setMessage(res.message);
+                if (res.data && res.data.zip_url) {
+                    setDownloadUrl(res.data.zip_url);
+                }
                 setLoading(false);
                 fetchStatus();
             })
@@ -91,6 +97,7 @@ export default function App() {
     const handleDeploy = () => {
         setLoading(true);
         setMessage(`Deploying via ${settings.deployer_type}...`);
+        setDownloadUrl('');
         apiFetch({
             path: '/open-static-press/v1/deploy',
             method: 'POST',
@@ -98,6 +105,9 @@ export default function App() {
         })
         .then(res => {
             setMessage(res.message);
+            if (res.download_url) {
+                setDownloadUrl(res.download_url);
+            }
             setLoading(false);
         })
         .catch(err => {
@@ -110,7 +120,18 @@ export default function App() {
     return (
         <div className="wrap" style={{ maxWidth: '900px', marginTop: '20px' }}>
             <h1>Open Static Press Dashboard</h1>
-            {message && <div className="notice notice-info inline"><p>{message}</p></div>}
+            {message && (
+                <div className="notice notice-info inline" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <p style={{ margin: '10px 0' }}>{message}</p>
+                    {downloadUrl && (
+                        <p style={{ margin: '10px 0' }}>
+                            <a href={downloadUrl} download className="button button-primary">
+                                Download ZIP
+                            </a>
+                        </p>
+                    )}
+                </div>
+            )}
 
             <div className="card" style={{ padding: '20px', background: '#fff', marginBottom: '20px', borderRadius: '4px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
                 <h2>Site Status & Crawler Queue</h2>

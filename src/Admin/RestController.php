@@ -111,7 +111,7 @@ final class RestController {
 		$crawled_urls = 0;
 		if ( $wpdb->get_var( "SHOW TABLES LIKE '$urls_table'" ) === $urls_table ) {
 			$total_urls = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$urls_table}" );
-			$crawled_urls = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$urls_table} WHERE status = 'crawled'" );
+			$crawled_urls = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$urls_table} WHERE status = 'completed'" );
 		}
 
 		$pending_jobs = 0;
@@ -140,6 +140,12 @@ final class RestController {
 	 * @return \WP_REST_Response Response object.
 	 */
 	public static function start_crawl( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
+		$table = $wpdb->prefix . 'osp_urls';
+		if ( $wpdb->get_var( "SHOW TABLES LIKE '$table'" ) === $table ) {
+			$wpdb->query( "UPDATE {$table} SET status = 'pending', content_hash = NULL, last_crawled_at = NULL, updated_at = NOW()" );
+		}
+
 		$home_url = home_url();
 		$discovered = QueueWorker::discover_and_queue( $home_url );
 
@@ -252,7 +258,7 @@ final class RestController {
 			$zip_result = ZipDeployer::export( $zip_filename, $export_dir );
 			$result = $zip_result;
 			$zip_url = content_url( 'uploads/open-static-press/static-site.zip' );
-			$message = $result ? sprintf( 'ZIP archive created successfully. <a href="%s" target="_blank">Download ZIP</a>', esc_url( $zip_url ) ) : 'Failed to create ZIP archive.';
+			$message = $result ? 'ZIP archive created successfully.' : 'Failed to create ZIP archive.';
 		} else {
 			return new \WP_REST_Response(
 				[
@@ -267,6 +273,7 @@ final class RestController {
 			[
 				'success' => $result,
 				'message' => $message,
+				'download_url' => ( 'zip' === $deployer_type && $result ) ? content_url( 'uploads/open-static-press/static-site.zip' ) : null,
 			],
 			$result ? 200 : 500
 		);
