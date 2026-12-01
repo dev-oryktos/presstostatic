@@ -1,8 +1,8 @@
 # PROGRESS LEDGER (SINGLE SOURCE OF TRUTH)
 
 ## Current Status
-- **Active Phase:** Phase 3 — Dynamic Replacements & Admin UI
-- **Last Completed Task:** Task 3.6 — Reset URLs to 'pending' on Discovery, verified QueueWorker batch export updates status to 'completed' / writes static files, and returned separate `download_url` JSON field with clickable React `<a href={downloadUrl} download>Download ZIP</a>` link in `App.js`.
+- **Active Phase:** Phase 4 — Production Hardening & Bug Fixes
+- **Last Completed Task:** Task 4.1 — Updated `src/Crawler/UrlDiscovery.php` `resolve_url()` to strictly reject external hosts, protocol-relative/absolute URLs with non-matching hosts, `mailto:`, `tel:`, `javascript:`, `#` fragments, and WP system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while allowing valid static assets and internal pages. Verified with `php -l`.
 - **Current Task in Progress:** None
 - **Blocking Issues:** None
 
@@ -33,12 +33,11 @@
 - [x] Task 3.4: Configure local SSL bypass (`sslverify` / `apply_filters('https_local_ssl_verify', false)`) in `QueueWorker.php` and return/display specific WP_Error/exception messages in `RestController.php` and `App.js`.
 
 ## Handoff Notes for Next Agent
-1. Updated `RestController::crawl()` (`start_crawl()`) to reset any previously 'failed' or 'completed' URLs in `wp_osp_urls` back to 'pending' so re-running discovery re-crawls all URLs cleanly.
-2. Verified `QueueWorker::process_batch()` updates row statuses to 'completed' and writes each fetched HTML/asset file into the export directory (`WP_CONTENT_DIR/uploads/open-static-press/export`).
-3. Separated `download_url` into its own JSON field in `RestController::deploy_site()` and updated `App.js` to render a clean, clickable `<a href={downloadUrl} download>Download ZIP</a>` link button instead of raw HTML.
-4. Verified all PHP files with `php -l` and rebuilt admin UI bundle via `npm run build`.
+1. Updated `src/Crawler/UrlDiscovery.php` to strictly reject external hosts, protocol-relative or absolute URLs pointing outside base host, `mailto:`, `tel:`, `javascript:`, `#` fragments, and WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while keeping valid static assets and internal pages.
+2. Verified syntax of `src/Crawler/UrlDiscovery.php` with `php -l`.
+3. Ready for Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs).
 
 ### Phase 4: Production Hardening & Bug Fixes
-- [ ] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
+- [x] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
 - [ ] Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs). Verify with `php -l`.
 - [ ] Task 4.3: Verify `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensure `crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`. Verify with `php -l`.

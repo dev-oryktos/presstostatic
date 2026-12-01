@@ -144,23 +144,43 @@ final class UrlDiscovery {
 		}
 
 		$scheme = $base_parts['scheme'];
-		$host = $base_parts['host'];
+		$base_host = $base_parts['host'];
 		$port = isset( $base_parts['port'] ) ? ':' . $base_parts['port'] : '';
 		$base_path = $base_parts['path'] ?? '/';
 
-		// Absolute URL with scheme
-		if ( parse_url( $url, PHP_URL_SCHEME ) !== null ) {
+		$parsed_url = parse_url( $url );
+		$url_scheme = $parsed_url['scheme'] ?? null;
+		$url_host = $parsed_url['host'] ?? null;
+
+		// If absolute URL, verify host matches base host (reject external hosts like fonts.googleapis.com)
+		if ( $url_scheme !== null ) {
+			if ( $url_host === null || strcasecmp( $url_host, $base_host ) !== 0 ) {
+				return '';
+			}
 			return $url;
 		}
 
 		// Protocol-relative URL
 		if ( str_starts_with( $url, '//' ) ) {
+			$host = $parsed_url['host'] ?? '';
+			if ( $host === '' || strcasecmp( $host, $base_host ) !== 0 ) {
+				return '';
+			}
 			return $scheme . ':' . $url;
 		}
 
 		// Root-relative URL
 		if ( str_starts_with( $url, '/' ) ) {
-			return $scheme . '://' . $host . $port . $url;
+			$path = $parsed_url['path'] ?? '/';
+			$query = isset( $parsed_url['query'] ) ? '?' . $parsed_url['query'] : '';
+			$fragment = isset( $parsed_url['fragment'] ) ? '#' . $parsed_url['fragment'] : '';
+			
+			// Check WordPress system paths to reject
+			if ( self::is_rejected_system_path( $path, $parsed_url['query'] ?? '' ) ) {
+				return '';
+			}
+
+			return $scheme . '://' . $base_host . $port . $path . $query . $fragment;
 		}
 
 		// Relative to current directory
@@ -173,7 +193,44 @@ final class UrlDiscovery {
 		// Normalize path traversal (e.g. /a/b/../c -> /a/c)
 		$normalized_path = self::normalize_path( $combined_path );
 
-		return $scheme . '://' . $host . $port . $normalized_path;
+		$query = isset( $parsed_url['query'] ) ? '?' . $parsed_url['query'] : '';
+		$fragment = isset( $parsed_url['fragment'] ) ? '#' . $parsed_url['fragment'] : '';
+
+		if ( self::is_rejected_system_path( $normalized_path, $parsed_url['query'] ?? '' ) ) {
+			return '';
+		}
+
+		return $scheme . '://' . $base_host . $port . $normalized_path . $query . $fragment;
+	}
+
+	/**
+	 * Check if a path or query is a WordPress system path or route that should be rejected.
+	 *
+	 * @param string $path URL path.
+	 * @param string $query URL query string.
+	 * @return bool True if rejected.
+	 */
+	private static function is_rejected_system_path( string $path, string $query ): bool {
+		$path_lower = strtolower( $path );
+		$rejected_prefixes = [
+			'/wp-json',
+			'/xmlrpc.php',
+			'/wp-admin',
+			'/wp-login.php',
+			'/feed',
+		];
+
+		foreach ( $rejected_prefixes as $prefix ) {
+			if ( str_starts_with( $path_lower, $prefix ) ) {
+				return true;
+			}
+		}
+
+		if ( str_contains( $query, 'rest_route=' ) || str_contains( $query, 'rsd' ) ) {
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
