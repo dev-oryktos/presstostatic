@@ -163,6 +163,35 @@ export default function App() {
 
             <div className="card" style={{ padding: '20px', background: '#fff', borderRadius: '4px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
                 <h2>Deployment & Feature Settings</h2>
+                <details style={{ marginBottom: '20px', background: '#f6f7f7', padding: '15px', border: '1px solid #c3c4c7', borderRadius: '4px' }}>
+                    <summary style={{ fontWeight: '600', cursor: 'pointer', fontSize: '14px' }}>📖 Setup Guide & Where to Get Credentials (Click to Expand)</summary>
+                    <div style={{ marginTop: '12px', fontSize: '13px', lineHeight: '1.5' }}>
+                        <p>Welcome to <strong>Open Static Press</strong>! Follow this quick guide to obtain your credentials and set up automated publishing:</p>
+                        
+                        <h3 style={{ fontSize: '14px', margin: '10px 0 5px' }}>1. GitHub Pages / Repository Push</h3>
+                        <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: '5px 0' }}>
+                            <li><strong>Repository:</strong> Create a new repo at <a href="https://github.com/new" target="_blank" rel="noopener noreferrer">github.com/new</a> (e.g., <code>username/my-static-site</code>). Enter as <code>username/my-static-site</code> in settings.</li>
+                            <li><strong>Personal Access Token:</strong> Generate a Fine-grained Token at <a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener noreferrer">GitHub Developer Settings</a> with <code>Contents: Read & Write</code> permission for your repository.</li>
+                        </ul>
+
+                        <h3 style={{ fontSize: '14px', margin: '10px 0 5px' }}>2. Cloudflare Pages</h3>
+                        <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: '5px 0' }}>
+                            <li><strong>Account ID:</strong> Copy your Account ID from the right sidebar of the <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare Dashboard</a> URL or overview page.</li>
+                            <li><strong>Project Name:</strong> Name of your Cloudflare Pages project (created automatically or via dashboard).</li>
+                            <li><strong>API Token:</strong> Create a token at <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener noreferrer">Cloudflare API Tokens</a> with the <code>Cloudflare Pages: Edit</code> template permission.</li>
+                        </ul>
+
+                        <h3 style={{ fontSize: '14px', margin: '10px 0 5px' }}>3. Netlify</h3>
+                        <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: '5px 0' }}>
+                            <li><strong>Site ID:</strong> Found under your Netlify Site settings &gt; General &gt; Site information (&quot;API ID&quot;).</li>
+                            <li><strong>Personal Access Token:</strong> Generate an access token at <a href="https://app.netlify.com/user/applications#personal-access-tokens" target="_blank" rel="noopener noreferrer">Netlify User Applications</a>.</li>
+                        </ul>
+
+                        <h3 style={{ fontSize: '14px', margin: '10px 0 5px' }}>4. Astro Project Export Workflow</h3>
+                        <p>Choosing <strong>Astro Project Export</strong> packages your WordPress site into a modern Astro project (including <code>package.json</code>, <code>astro.config.mjs</code>, <code>src/pages/</code>, and static assets in <code>public/</code>). When pushed to GitHub or deployed to Cloudflare Pages/Netlify with Astro build settings enabled, it compiles lightning-fast static pages with client-side interactivity!</p>
+                    </div>
+                </details>
+
                 <form onSubmit={handleSaveSettings}>
                     <table className="form-table">
                         <tbody>
