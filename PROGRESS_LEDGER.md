@@ -37,3 +37,8 @@
 2. Verified `QueueWorker::process_batch()` updates row statuses to 'completed' and writes each fetched HTML/asset file into the export directory (`WP_CONTENT_DIR/uploads/open-static-press/export`).
 3. Separated `download_url` into its own JSON field in `RestController::deploy_site()` and updated `App.js` to render a clean, clickable `<a href={downloadUrl} download>Download ZIP</a>` link button instead of raw HTML.
 4. Verified all PHP files with `php -l` and rebuilt admin UI bundle via `npm run build`.
+
+### Phase 4: Production Hardening & Bug Fixes
+- [ ] Task 4.1: Update `src/Crawler/UrlDiscovery.php` so `resolve_url()` strictly rejects external hosts (host !== `parse_url(home_url(), PHP_URL_HOST)` so `fonts.googleapis.com/css2` is skipped), rejects `mailto:`, `tel:`, `javascript:`, and `#` fragments, and rejects WordPress system paths (`/wp-json`, `/xmlrpc.php`, `/wp-admin`, `/wp-login.php`, `/feed`, `?rest_route=`, `?rsd`), while still allowing static asset extensions (`.css`, `.js`, `.png`, `.jpg`, `.webp`, `.svg`, `.woff2`). Verify with `php -l`.
+- [ ] Task 4.2: Update `src/Crawler/QueueWorker.php` so crawling any HTML page recursively discovers and queues new internal URLs via `UrlDiscovery` and loops batches until zero `pending` rows remain (up to 500 URLs). Verify with `php -l`.
+- [ ] Task 4.3: Verify `src/Admin/RestController.php` `get_status()` matches `status = 'completed'` written by `QueueWorker.php`, and ensure `crawl()` deletes stale `/wp-json` or `/xmlrpc.php` rows from `wp_osp_urls`. Verify with `php -l`.
