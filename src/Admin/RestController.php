@@ -143,6 +143,8 @@ final class RestController {
 		global $wpdb;
 		$table = $wpdb->prefix . 'osp_urls';
 		if ( $wpdb->get_var( "SHOW TABLES LIKE '$table'" ) === $table ) {
+			// Delete stale /wp-json or /xmlrpc.php rows from wp_osp_urls
+			$wpdb->query( "DELETE FROM {$table} WHERE url LIKE '%/wp-json%' OR url LIKE '%/xmlrpc.php%'" );
 			$wpdb->query( "UPDATE {$table} SET status = 'pending', content_hash = NULL, last_crawled_at = NULL, updated_at = NOW()" );
 		}
 
