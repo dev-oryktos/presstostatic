@@ -40,7 +40,6 @@ final class UrlRewriter {
 	 * @return string Cleaned HTML.
 	 */
 	public static function strip_wp_head_bloat( string $html ): string {
-		// Remove WordPress emoji scripts and styles
 		$patterns = [
 			'/<script[^>]*>[\s\S]*?window\._wpemojiSettings[\s\S]*?<\/script>/i',
 			'/<link[^>]*rel=["\']dns-prefetch["\'][^>]*>/i',
@@ -53,17 +52,16 @@ final class UrlRewriter {
 		];
 
 		foreach ( $patterns as $pattern ) {
-			$html = preg_replace( $pattern, '', $html );
+			$html = (string) preg_replace( $pattern, '', $html );
 		}
 
-		// Remove inline emoji injection script if present
-		$html = preg_replace( '/<script[^>]*type=["\']text\/javascript["\'][^>]*>[\s\S]*?wpemojiSettings[\s\S]*?<\/script>/i', '', $html );
+		$html = (string) preg_replace( '/<script[^>]*type=["\']text\/javascript["\'][^>]*>[\s\S]*?wpemojiSettings[\s\S]*?<\/script>/i', '', $html );
 
 		return $html;
 	}
 
 	/**
-	 * Rewrite site URL occurrences to target URL or relative paths.
+	 * Rewrite site URL occurrences to target URL or root-relative paths.
 	 *
 	 * @param string $html HTML content.
 	 * @param string $site_url Site URL.
@@ -71,49 +69,41 @@ final class UrlRewriter {
 	 * @return string Rewritten HTML.
 	 */
 	public static function rewrite_urls( string $html, string $site_url, string $target_url = '' ): string {
-		$site_url = rtrim( $site_url, '/' );
+		$site_url   = rtrim( $site_url, '/' );
 		$target_url = rtrim( $target_url, '/' );
 
 		$parsed_site = parse_url( $site_url );
-		$site_host = $parsed_site['host'] ?? '';
+		$site_host   = $parsed_site['host'] ?? '';
 
-		// Hosts to match: site host, localhost, 127.0.0.1
-		$hosts_to_match = [];
+		$hosts_to_match = [ 'localhost', '127\.0\.0\.1' ];
 		if ( $site_host !== '' ) {
 			$hosts_to_match[] = preg_quote( $site_host, '/' );
 		}
-		$hosts_to_match[] = 'localhost';
-		$hosts_to_match[] = '127\.0\.0\.1';
 		$hosts_pattern = implode( '|', array_unique( $hosts_to_match ) );
 
-		// 1. Rewrite ALL internal URLs matching the site's host OR localhost/127.0.0.1 (requiring https?:// or // scheme prefix) into root-relative paths.
-		$regex = '/(https?:\/\/|\/\/)(' . $hosts_pattern . ')(?::\d+)?(\/[^"\' >]*)?(\?[^"\' >]*)?/i';
+		// 1. Rewrite full http(s):// or protocol-relative // internal URLs to root-relative paths.
+		$url_regex = '/(?:https?:)?\/\/(?:' . $hosts_pattern . ')(?::\d+)?(\/[^"\'\s<>]*)?/i';
+		$html = (string) preg_replace_callback(
+			$url_regex,
+			static function ( array $matches ) use ( $target_url ): string {
+				$path = $matches[1] ?? '/';
+				if ( $path === '' ) {
+					$path = '/';
+				}
+				return $target_url !== '' ? $target_url . $path : $path;
+			},
+			$html
+		);
 
-		$html = preg_replace_callback( $regex, function( $matches ) use ( $target_url ) {
-			$scheme = $matches[1] ?? '';
-			$host = $matches[2] ?? '';
-			$path = $matches[3] ?? '/';
-			if ( $path === '' ) {
-				$path = '/';
-			}
-			$query = $matches[4] ?? '';
-
-			if ( $target_url !== '' ) {
-				return rtrim( $target_url, '/' ) . $path . $query;
-			}
-
-			return $path . $query;
-		}, $html );
-
-		// 2. Strip query strings like ?ver=1.0.0 from static asset attributes (href/src/srcset) (.css, .js, .png, .jpg, .jpeg, .webp, .svg, .woff, .woff2, .ttf, .eot) without corrupting extensions or eating closing quotes.
-		$asset_exts_pattern = '\.(css|js|png|jpg|jpeg|webp|svg|woff|woff2|ttf|eot)';
-		$asset_regex = '/((?:href|src|srcset)=["\'])([^"\']+' . $asset_exts_pattern . ')\?[^"\']*(["\'])/i';
-		$html = preg_replace_callback( $asset_regex, function( $matches ) {
-			$attr_prefix = $matches[1];
-			$base_url = $matches[2];
-			$quote = $matches[3];
-			return $attr_prefix . $base_url . $quote;
-		}, $html );
+		// 2. Strip ?ver=... query strings on static asset URLs inside href/src attributes safely.
+		$attr_regex = '/\b(href|src)=(["\'])([^"\']+\.(?:css|js|png|jpg|jpeg|webp|svg|woff|woff2|ttf|eot))\?[^"\']*\2/i';
+		$html = (string) preg_replace_callback(
+			$attr_regex,
+			static function ( array $matches ): string {
+				return $matches[1] . '=' . $matches[2] . $matches[3] . $matches[2];
+			},
+			$html
+		);
 
 		return $html;
 	}
