@@ -51,3 +51,17 @@
 - [x] Task 5.3: Harden `src/Deployers/GitHubDeployer.php` and `src/Deployers/CloudflareDeployer.php` so both accept the export directory path cleanly, push all files atomically, and return the live deployment/commit URL with descriptive error handling. Verify with `php -l`.
 - [x] Task 5.4: Update `src/Admin/RestController.php` to support `export_format` (`html` or `astro`), `deploy_target` (`zip`, `github`, `cloudflare`, `netlify`), saved deployment credentials in `wp_options` (`osp_deploy_settings`), and an optional `auto_deploy_on_save` (`save_post` hook) toggle. Verify with `php -l`.
 - [x] Task 5.5: Update `src/Admin/ui/App.js` to add Export Format selector (`Static HTML` vs `Astro Project`), Deployment Target selector (`ZIP`, `GitHub`, `Cloudflare Pages`, `Netlify`), credential inputs with Save Settings button, and one-click Deploy status/live URL display, then run `npm run build`.
+
+### Phase 6: In-App Setup Tutorials & GitHub Repo Documentation
+- [ ] Task 6.1: Update `src/Admin/ui/App.js` to add a clean, collapsible **"Setup Guide & Where to Get Credentials"** tutorial section (plus inline "?" helper links next to each credential field) with direct clickable URLs and step-by-step instructions for:
+  1. **GitHub Pages / Repo Push**: `https://github.com/settings/tokens?type=beta` (Fine-grained Personal Access Token with `Contents: Read & Write` permission) and `https://github.com/new` (create repository `owner/repo`).
+  2. **Cloudflare Pages**: `https://dash.cloudflare.com/profile/api-tokens` (Create Token -> `Cloudflare Pages: Edit` permission) and `https://dash.cloudflare.com/` (copy Account ID from the dashboard URL or right sidebar).
+  3. **Netlify**: `https://app.netlify.com/user/applications#personal-access-tokens` (New Access Token) and `https://app.netlify.com/` (Site Configuration -> General -> copy `Site ID` / API ID).
+  4. **Astro Build Workflow**: Short guide explaining how choosing `Astro Project` exports a ready-to-deploy `package.json`, `astro.config.mjs`, `src/pages/`, and `public/` folder that builds automatically on Cloudflare Pages, Netlify, or Vercel when pushed to GitHub.
+  Run `npm run build` to compile the updated React dashboard.
+- [ ] Task 6.2: Create comprehensive GitHub repository documentation in the plugin root:
+  - `README.md`: Overview, key features (Static HTML & Astro export, local search index, static form handler, one-click GitHub/Cloudflare/Netlify deployment, auto-deploy on save), system requirements, installation steps, and quick-start tutorial with direct credential links.
+  - `DEPLOYMENT_GUIDE.md`: Step-by-step visual walkthroughs with exact URLs and permissions required for GitHub Pages, Cloudflare Pages, Netlify, and Astro CI/CD builds.
+  - `PRIVACY.md`: Clear privacy & data handling disclosure explaining that Open Static Press runs 100% locally on the user's WordPress server, stores API tokens in WordPress options, and transmits files only to the user's explicitly configured GitHub/Cloudflare/Netlify endpoints (zero third-party telemetry or tracking).
+  - `SECURITY.md` & `CONTRIBUTING.md` & `LICENSE` (GPL-2.0-or-later, standard for WordPress plugins).
+- [ ] Task 6.3: Create a standard WordPress `readme.txt` in the plugin root (formatted to WordPress.org Plugin Directory standards with `=== Open Static Press ===`, `Contributors`, `Requires at least`, `Tested up to`, `Requires PHP`, `Stable tag`, `License: GPLv2 or later`, `== Description ==`, `== Installation ==`, `== Frequently Asked Questions ==`, and `== Changelog ==`).
