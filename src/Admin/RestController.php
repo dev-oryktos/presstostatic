@@ -394,10 +394,10 @@ final class RestController {
 		if ( ! empty( $params['github_token'] ) ) {
 			update_option( 'osp_github_token', sanitize_text_field( $params['github_token'] ) );
 		}
-		if ( isset( $params['cf_project'] ) ) {
+		if ( ! empty( $params['cf_project'] ) ) {
 			update_option( 'osp_cf_project', sanitize_text_field( $params['cf_project'] ) );
 		}
-		if ( isset( $params['cf_account_id'] ) ) {
+		if ( ! empty( $params['cf_account_id'] ) ) {
 			update_option( 'osp_cf_account_id', sanitize_text_field( $params['cf_account_id'] ) );
 		}
 		if ( ! empty( $params['cf_token'] ) ) {
