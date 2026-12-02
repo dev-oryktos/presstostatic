@@ -14,7 +14,7 @@ namespace OpenStaticPress\Admin;
 /**
  * Class AdminMenu
  *
- * Adds the admin menu page and enqueues the React dashboard assets.
+ * Adds the admin menu page and enqueues the dashboard assets.
  */
 final class AdminMenu {
 
@@ -45,21 +45,30 @@ final class AdminMenu {
 	 * Render dashboard root container and enqueue scripts.
 	 */
 	public static function render_dashboard(): void {
-		$asset_file_path = OSP_PATH . 'assets/build/index.asset.php';
-		$asset_file = file_exists( $asset_file_path )
-			? include $asset_file_path
-			: [ 'dependencies' => [ 'wp-element', 'wp-api-fetch', 'wp-i18n' ], 'version' => OSP_VERSION ];
+		wp_enqueue_style(
+			'presstostatic-admin',
+			OSP_URL . 'assets/admin.css',
+			[],
+			OSP_VERSION
+		);
 
 		wp_enqueue_script(
-			'open-static-press-admin',
-			OSP_URL . 'assets/build/index.js',
-			$asset_file['dependencies'],
-			$asset_file['version'],
+			'presstostatic-admin',
+			OSP_URL . 'assets/admin.js',
+			[],
+			OSP_VERSION,
 			true
 		);
 
-		wp_enqueue_style( 'wp-admin' );
+		wp_localize_script(
+			'presstostatic-admin',
+			'ospAdminData',
+			[
+				'restUrl' => esc_url_raw( rest_url( 'open-static-press/v1' ) ),
+				'nonce'   => wp_create_nonce( 'wp_rest' ),
+			]
+		);
 
-		echo '<div class="wrap"><div id="open-static-press-root"></div></div>';
+		echo '<div class="wrap"><div id="osp-admin-root"></div></div>';
 	}
 }
