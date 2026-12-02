@@ -33,6 +33,12 @@ final class CloudflareDeployer {
 		}
 
 		$source_dir = rtrim( $source_dir, '/\\' );
+		if ( is_dir( $source_dir . '/export' ) ) {
+			$source_dir .= '/export';
+		}
+		if ( is_dir( $source_dir . '/export' ) ) {
+			$source_dir .= '/export';
+		}
 		if ( ! is_dir( $source_dir ) ) {
 			return new \WP_Error( 'osp_cf_dir_error', __( 'Source export directory does not exist. Run Step 2 first.', 'presstostatic' ) );
 		}
@@ -306,7 +312,8 @@ final class CloudflareDeployer {
 		// 3. Deploy minimal static-assets worker script with completion JWT.
 		$worker_js = 'export default { async fetch(request, env) { return env.ASSETS.fetch(request); } };';
 		$metadata  = [
-			'main_module' => 'worker.js',
+			'main_module'        => 'worker.js',
+			'compatibility_date' => '2024-11-01',
 			'assets'      => [ 'jwt' => $jwt ],
 			'bindings'    => [
 				[ 'type' => 'assets', 'name' => 'ASSETS' ],

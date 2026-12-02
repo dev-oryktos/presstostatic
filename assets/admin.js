@@ -1,0 +1,366 @@
+(function () {
+  const root = document.getElementById('osp-admin-root');
+  if (!root || typeof window.ospAdminData === 'undefined') return;
+
+  const { restUrl, nonce } = window.ospAdminData;
+
+  const state = {
+    tab: 'publish',
+    busy: false,
+    stepStatus: { 1: 'idle', 2: 'idle', 3: 'idle' },
+    logs: ['Ready. Click "Publish Site Now" to crawl, build static HTML, and deploy to your edge target.'],
+    notice: null,
+    status: {
+      total_urls: 0,
+      crawled_urls: 0,
+      pending_jobs: 0,
+      last_deploy_url: '',
+      version: '1.0.0'
+    },
+    settings: {
+      export_format: 'static_html',
+      deployer_type: 'cloudflare_workers',
+      cf_account_id: '',
+      cf_project: '',
+      cf_token: '',
+      form_webhook: ''
+    }
+  };
+
+  function addLog(msg) {
+    const ts = new Date().toLocaleTimeString();
+    state.logs.push(`[${ts}] ${msg}`);
+    render();
+  }
+
+  async function api(path, method = 'GET', body = null) {
+    const opts = {
+      method,
+      headers: {
+        'X-WP-Nonce': nonce,
+        'Content-Type': 'application/json'
+      }
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(`${restUrl}${path}`, opts);
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  async function loadInitial() {
+    try {
+      const [st, cfg] = await Promise.all([
+        api('/status').catch(() => null),
+        api('/settings').catch(() => null)
+      ]);
+      if (st) Object.assign(state.status, st);
+      if (cfg) {
+        state.settings.export_format = cfg.export_format || 'static_html';
+        state.settings.deployer_type = cfg.deployer_type || 'cloudflare_workers';
+        state.settings.cf_account_id = cfg.cf_account_id || '';
+        state.settings.cf_project = cfg.cf_project || '';
+        state.settings.form_webhook = cfg.form_webhook || '';
+        if (cfg.last_deploy_url) state.status.last_deploy_url = cfg.last_deploy_url;
+      }
+    } catch (e) {
+      // Fallback gracefully
+    }
+    render();
+  }
+
+  async function runStep(stepNum) {
+    state.stepStatus[stepNum] = 'active';
+    render();
+    try {
+      if (stepNum === 1) {
+        addLog('Step 1/3: Discovering & queuing WordPress URLs...');
+        const res = await api('/discover', 'POST');
+        if (res.total_urls !== undefined) state.status.total_urls = res.total_urls;
+        addLog(`Discovered ${state.status.total_urls} URLs.`);
+      } else if (stepNum === 2) {
+        addLog(`Step 2/3: Building static bundle (${state.settings.export_format})...`);
+        const res = await api('/export', 'POST');
+        if (res.crawled_urls !== undefined) state.status.crawled_urls = res.crawled_urls;
+        state.status.pending_jobs = 0;
+        addLog('Static export & asset build completed.');
+      } else if (stepNum === 3) {
+        addLog(`Step 3/3: Deploying to ${state.settings.deployer_type}...`);
+        const res = await api('/deploy', 'POST');
+        if (res.url) state.status.last_deploy_url = res.url;
+        addLog(`Deployment live at ${state.status.last_deploy_url || 'edge target'}`);
+      }
+      state.stepStatus[stepNum] = 'done';
+      await loadInitial();
+    } catch (err) {
+      state.stepStatus[stepNum] = 'idle';
+      state.notice = { type: 'error', text: err.message };
+      addLog(`ERROR: ${err.message}`);
+      render();
+      throw err;
+    }
+  }
+
+  async function publishAll() {
+    if (state.busy) return;
+    state.busy = true;
+    state.notice = null;
+    state.stepStatus = { 1: 'idle', 2: 'idle', 3: 'idle' };
+    render();
+    try {
+      await runStep(1);
+      await runStep(2);
+      await runStep(3);
+      state.notice = {
+        type: 'success',
+        text: `Site published live to ${state.status.last_deploy_url || 'Cloudflare'}!`
+      };
+    } catch (e) {
+      // Handled in runStep
+    } finally {
+      state.busy = false;
+      render();
+    }
+  }
+
+  async function saveSettings(e) {
+    e.preventDefault();
+    state.busy = true;
+    state.notice = null;
+    render();
+    try {
+      const payload = {
+        export_format: state.settings.export_format,
+        deployer_type: state.settings.deployer_type,
+        cf_account_id: state.settings.cf_account_id,
+        cf_project: state.settings.cf_project,
+        form_webhook: state.settings.form_webhook
+      };
+      if (state.settings.cf_token.trim()) {
+        payload.cf_token = state.settings.cf_token.trim();
+      }
+      await api('/settings', 'POST', payload);
+      state.settings.cf_token = '';
+      state.notice = { type: 'success', text: 'Deployment settings saved.' };
+      addLog('Saved deployment configuration.');
+    } catch (err) {
+      state.notice = { type: 'error', text: err.message };
+    } finally {
+      state.busy = false;
+      render();
+    }
+  }
+
+  function selectPreset(target, format) {
+    state.settings.deployer_type = target;
+    state.settings.export_format = format;
+    render();
+  }
+
+  function esc(str) {
+    return String(str || '')
+      .replace(/&/g, '&')
+      .replace(/</g, '<')
+      .replace(/>/g, '>')
+      .replace(/"/g, '"');
+  }
+
+  function render() {
+    const liveUrl = state.status.last_deploy_url;
+    const targetLabel = state.settings.deployer_type === 'cloudflare_workers'
+      ? 'Cloudflare Workers (*.workers.dev)'
+      : state.settings.deployer_type === 'cloudflare'
+      ? 'Cloudflare Pages (*.pages.dev)'
+      : 'Local / Custom Target';
+
+    root.innerHTML = `
+      <div class="pts-header">
+        <div class="pts-brand">
+          <div class="pts-logo-badge">P2S</div>
+          <div class="pts-title-group">
+            <h1>PressToStatic</h1>
+            <p>Target: <strong>${esc(targetLabel)}</strong> • Format: <strong>${state.settings.export_format === 'astro' ? 'Astro Project' : 'Static HTML'}</strong></p>
+          </div>
+        </div>
+        <div class="pts-header-actions">
+          ${liveUrl ? `<span class="pts-pill"><span class="pts-dot"></span>Live</span>
+            <a class="pts-btn" href="${esc(liveUrl)}" target="_blank" rel="noopener">Open Live Site ↗</a>` : ''}
+        </div>
+      </div>
+
+      ${state.notice ? `
+        <div class="pts-banner ${state.notice.type}">
+          <span>${esc(state.notice.text)}</span>
+          ${liveUrl && state.notice.type === 'success' ? `<a href="${esc(liveUrl)}" target="_blank" rel="noopener">Visit ${esc(liveUrl)} ↗</a>` : ''}
+        </div>
+      ` : ''}
+
+      <div class="pts-tabs">
+        <button class="pts-tab ${state.tab === 'publish' ? 'active' : ''}" data-tab="publish">Publish & Pipeline</button>
+        <button class="pts-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">Target & Credentials</button>
+      </div>
+
+      ${state.tab === 'publish' ? `
+        <div class="pts-card pts-hero">
+          <div>
+            <h2>One-Click Static Publish</h2>
+            <p>Crawls your WordPress pages, compiles clean HTML/CSS/JS assets, and deploys directly to your configured edge host.</p>
+          </div>
+          <button id="pts-publish-all" class="pts-btn pts-btn-primary" ${state.busy ? 'disabled' : ''}>
+            ${state.busy ? 'Publishing...' : '🚀 Publish Site Now'}
+          </button>
+        </div>
+
+        <div class="pts-card">
+          <div class="pts-stats-grid">
+            <div class="pts-stat">
+              <div class="pts-stat-label">Discovered URLs</div>
+              <div class="pts-stat-val">${state.status.total_urls}</div>
+            </div>
+            <div class="pts-stat">
+              <div class="pts-stat-label">Exported Pages</div>
+              <div class="pts-stat-val">${state.status.crawled_urls}</div>
+            </div>
+            <div class="pts-stat">
+              <div class="pts-stat-label">Queue Pending</div>
+              <div class="pts-stat-val">${state.status.pending_jobs}</div>
+            </div>
+            <div class="pts-stat">
+              <div class="pts-stat-label">Build Mode</div>
+              <div class="pts-stat-val" style="font-size:15px;padding-top:4px;">${state.settings.export_format === 'astro' ? 'Astro' : 'Static HTML'}</div>
+            </div>
+          </div>
+
+          <div class="pts-stepper">
+            <div class="pts-step ${state.stepStatus[1]}">
+              <div class="pts-step-num">Stage 1</div>
+              <div class="pts-step-title">Discover & Queue</div>
+              <div class="pts-step-desc">Scans posts, pages, and custom post types.</div>
+            </div>
+            <div class="pts-step ${state.stepStatus[2]}">
+              <div class="pts-step-num">Stage 2</div>
+              <div class="pts-step-title">Compile Static Assets</div>
+              <div class="pts-step-desc">Generates HTML & rewrites asset URLs.</div>
+            </div>
+            <div class="pts-step ${state.stepStatus[3]}">
+              <div class="pts-step-num">Stage 3</div>
+              <div class="pts-step-title">Edge Deployment</div>
+              <div class="pts-step-desc">Uploads manifest & assets to Cloudflare.</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <span style="font-size:12px;color:var(--pts-muted);font-weight:600;">Manual Stage Controls:</span>
+            <button class="pts-btn" data-step="1" ${state.busy ? 'disabled' : ''}>1. Discover URLs</button>
+            <button class="pts-btn" data-step="2" ${state.busy ? 'disabled' : ''}>2. Build Static Files</button>
+            <button class="pts-btn" data-step="3" ${state.busy ? 'disabled' : ''}>3. Deploy Only</button>
+          </div>
+
+          <div class="pts-console">${state.logs.map(l => `<div>${esc(l)}</div>`).join('')}</div>
+        </div>
+      ` : `
+        <form id="pts-settings-form" class="pts-card">
+          <h3 style="margin-top:0;">1. Choose Deployment Preset</h3>
+          <div class="pts-presets">
+            <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare_workers' ? 'selected' : ''}" data-preset="cloudflare_workers" data-format="static_html">
+              <h4>Cloudflare Workers</h4>
+              <span>Deploys compiled Static HTML to *.workers.dev</span>
+            </button>
+            <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare' && state.settings.export_format === 'static_html' ? 'selected' : ''}" data-preset="cloudflare" data-format="static_html">
+              <h4>Cloudflare Pages (HTML)</h4>
+              <span>Deploys Static HTML directly to *.pages.dev</span>
+            </button>
+            <button type="button" class="pts-preset-card ${state.settings.export_format === 'astro' ? 'selected' : ''}" data-preset="cloudflare" data-format="astro">
+              <h4>Astro Project Export</h4>
+              <span>Generates Astro components & source archive</span>
+            </button>
+          </div>
+
+          <h3>2. Connection & Project Details</h3>
+          <div class="pts-form-grid">
+            <div class="pts-field">
+              <label>Deployer Target</label>
+              <select id="pts-deployer">
+                <option value="cloudflare_workers" ${state.settings.deployer_type === 'cloudflare_workers' ? 'selected' : ''}>Cloudflare Workers (*.workers.dev)</option>
+                <option value="cloudflare" ${state.settings.deployer_type === 'cloudflare' ? 'selected' : ''}>Cloudflare Pages (*.pages.dev)</option>
+              </select>
+            </div>
+            <div class="pts-field">
+              <label>Export Format</label>
+              <select id="pts-format">
+                <option value="static_html" ${state.settings.export_format !== 'astro' ? 'selected' : ''}>Static HTML (Recommended)</option>
+                <option value="astro" ${state.settings.export_format === 'astro' ? 'selected' : ''}>Astro Project Export</option>
+              </select>
+            </div>
+            <div class="pts-field">
+              <label>Cloudflare Account ID</label>
+              <input type="text" id="pts-account" value="${esc(state.settings.cf_account_id)}" placeholder="e.g. 8df81e4f7dd039500a92325c81efa2f6" />
+            </div>
+            <div class="pts-field">
+              <label>Worker / Project Name</label>
+              <input type="text" id="pts-project" value="${esc(state.settings.cf_project)}" placeholder="e.g. test-site" />
+            </div>
+            <div class="pts-field full">
+              <label>Cloudflare API Token <span style="font-weight:400;color:var(--pts-muted);">(Leave blank to keep existing saved token)</span></label>
+              <input type="password" id="pts-token" value="${esc(state.settings.cf_token)}" placeholder="••••••••••••••••••••••••••••••••" />
+            </div>
+            <div class="pts-field full">
+              <label>Static Form Webhook URL <span style="font-weight:400;color:var(--pts-muted);">(Optional)</span></label>
+              <input type="url" id="pts-webhook" value="${esc(state.settings.form_webhook)}" placeholder="https://formspree.io/f/..." />
+            </div>
+          </div>
+
+          <div style="margin-top:20px;display:flex;gap:12px;">
+            <button type="submit" class="pts-btn pts-btn-primary" ${state.busy ? 'disabled' : ''}>Save Settings</button>
+          </div>
+        </form>
+      `}
+    `;
+
+    root.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.tab = btn.getAttribute('data-tab');
+        render();
+      });
+    });
+
+    const pubBtn = document.getElementById('pts-publish-all');
+    if (pubBtn) pubBtn.addEventListener('click', publishAll);
+
+    root.querySelectorAll('[data-step]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if (state.busy) return;
+        state.busy = true;
+        state.notice = null;
+        try {
+          await runStep(Number(btn.getAttribute('data-step')));
+        } finally {
+          state.busy = false;
+          render();
+        }
+      });
+    });
+
+    root.querySelectorAll('[data-preset]').forEach(card => {
+      card.addEventListener('click', () => {
+        selectPreset(card.getAttribute('data-preset'), card.getAttribute('data-format'));
+      });
+    });
+
+    const form = document.getElementById('pts-settings-form');
+    if (form) {
+      document.getElementById('pts-deployer').addEventListener('change', e => state.settings.deployer_type = e.target.value);
+      document.getElementById('pts-format').addEventListener('change', e => state.settings.export_format = e.target.value);
+      document.getElementById('pts-account').addEventListener('input', e => state.settings.cf_account_id = e.target.value);
+      document.getElementById('pts-project').addEventListener('input', e => state.settings.cf_project = e.target.value);
+      document.getElementById('pts-token').addEventListener('input', e => state.settings.cf_token = e.target.value);
+      document.getElementById('pts-webhook').addEventListener('input', e => state.settings.form_webhook = e.target.value);
+      form.addEventListener('submit', saveSettings);
+    }
+  }
+
+  render();
+  loadInitial();
+})();
