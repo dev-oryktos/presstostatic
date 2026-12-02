@@ -3,7 +3,7 @@
         'name' => 'agency/open-static-press',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'a448addca9d5a397adfa70f8875d22a68950a23d',
+        'reference' => 'bda99df49bb76e3fffaa89bfad7529293ec854ea',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'agency/open-static-press' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'a448addca9d5a397adfa70f8875d22a68950a23d',
+            'reference' => 'bda99df49bb76e3fffaa89bfad7529293ec854ea',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

@@ -1,8 +1,10 @@
 <?php
 /**
- * GitHub Releases Auto-Updater for PressToStatic.
+ * GitHubUpdater.php
  *
- * @package OpenStaticPress
+ * Fetches official releases exclusively from dev-oryktos/presstostatic.
+ *
+ * @package OpenStaticPress\Admin
  */
 
 declare(strict_types=1);
@@ -10,37 +12,48 @@ declare(strict_types=1);
 namespace OpenStaticPress\Admin;
 
 final class GitHubUpdater {
+	private const GITHUB_REPO  = 'dev-oryktos/presstostatic';
+	private const CACHE_KEY    = 'p2s_latest_release_v1';
+	private const CACHE_TTL    = 21600; // 6 hours
+	private const PLUGIN_SLUG  = 'presstostatic/presstostatic.php';
 
-	private const REPO_SLUG     = 'dev-oryktos/presstostatic';
-	private const PLUGIN_SLUG   = 'presstostatic/presstostatic.php';
-	private const TRANSIENT_KEY = 'pts_github_latest_release';
-
-	public static function register(): void {
-		add_filter( 'pre_set_site_transient_update_plugins', [ self::class, 'inject_update' ] );
+	public static function init(): void {
+		add_filter( 'pre_set_site_transient_update_plugins', [ self::class, 'check_for_update' ] );
 		add_filter( 'plugins_api', [ self::class, 'plugin_info' ], 20, 3 );
-		add_filter( 'auto_update_plugin', [ self::class, 'maybe_auto_update' ], 10, 2 );
-		add_action( 'upgrader_process_complete', [ self::class, 'clear_cache' ], 10, 2 );
+		add_filter( 'upgrader_source_selection', [ self::class, 'fix_zip_folder_name' ], 10, 4 );
 	}
 
-	/**
-	 * Fetch latest release metadata from GitHub Releases API (cached 6 hours).
-	 */
+	public static function get_current_version(): string {
+		if ( defined( 'OSP_VERSION' ) ) {
+			return (string) OSP_VERSION;
+		}
+		$plugin_file = WP_PLUGIN_DIR . '/' . self::PLUGIN_SLUG;
+		if ( file_exists( $plugin_file ) && function_exists( 'get_file_data' ) ) {
+			$data = get_file_data( $plugin_file, [ 'Version' => 'Version' ] );
+			if ( ! empty( $data['Version'] ) ) {
+				return (string) $data['Version'];
+			}
+		}
+		return '1.2.0';
+	}
+
 	public static function get_latest_release( bool $force = false ): ?array {
 		if ( ! $force ) {
-			$cached = get_transient( self::TRANSIENT_KEY );
-			if ( is_array( $cached ) ) {
+			$cached = get_site_transient( self::CACHE_KEY );
+			if ( is_array( $cached ) && ! empty( $cached['version'] ) ) {
 				return $cached;
 			}
 		}
 
+		$api_url  = sprintf( 'https://api.github.com/repos/%s/releases/latest', self::GITHUB_REPO );
 		$response = wp_remote_get(
-			'https://api.github.com/repos/' . self::REPO_SLUG . '/releases/latest',
+			$api_url,
 			[
+				'timeout' => 15,
 				'headers' => [
 					'Accept'     => 'application/vnd.github+json',
-					'User-Agent' => 'PressToStatic-WordPress-Updater',
+					'User-Agent' => 'PressToStatic-Updater/' . self::get_current_version(),
 				],
-				'timeout' => 15,
 			]
 		);
 
@@ -48,109 +61,96 @@ final class GitHubUpdater {
 			return null;
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( empty( $body['tag_name'] ) ) {
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $data ) || empty( $data['tag_name'] ) ) {
 			return null;
 		}
 
-		$version = ltrim( (string) $body['tag_name'], 'vV' );
-		$package = $body['zipball_url'] ?? '';
+		$version      = ltrim( (string) $data['tag_name'], 'vV' );
+		$download_url = (string) ( $data['zipball_url'] ?? '' );
 
-		// Prefer attached release ZIP asset (e.g., presstostatic-v1.0.1.zip) over source zipball.
-		if ( ! empty( $body['assets'] ) && is_array( $body['assets'] ) ) {
-			foreach ( $body['assets'] as $asset ) {
-				if ( ! empty( $asset['browser_download_url'] ) && str_ends_with( $asset['name'] ?? '', '.zip' ) ) {
-					$package = $asset['browser_download_url'];
+		if ( ! empty( $data['assets'] ) && is_array( $data['assets'] ) ) {
+			foreach ( $data['assets'] as $asset ) {
+				$name = (string) ( $asset['name'] ?? '' );
+				$url  = (string) ( $asset['browser_download_url'] ?? '' );
+				if ( '' !== $url && str_ends_with( strtolower( $name ), '.zip' ) ) {
+					$download_url = $url;
 					break;
 				}
 			}
 		}
 
-		$data = [
-			'version'      => $version,
-			'package'      => $package,
-			'url'          => $body['html_url'] ?? 'https://github.com/' . self::REPO_SLUG . '/releases',
-			'published_at' => $body['published_at'] ?? '',
-			'changelog'    => $body['body'] ?? 'Bug fixes and performance improvements.',
+		// Ensure package URL always points strictly to github.com / objects.githubusercontent.com
+		$host = strtolower( (string) parse_url( $download_url, PHP_URL_HOST ) );
+		if ( ! in_array( $host, [ 'github.com', 'objects.githubusercontent.com', 'api.github.com' ], true ) ) {
+			return null;
+		}
+
+		$release = [
+			'version'   => $version,
+			'url'       => (string) ( $data['html_url'] ?? 'https://github.com/' . self::GITHUB_REPO . '/releases' ),
+			'package'   => $download_url,
+			'changelog' => (string) ( $data['body'] ?? '' ),
 		];
 
-		set_transient( self::TRANSIENT_KEY, $data, 6 * HOUR_IN_SECONDS );
-		return $data;
+		set_site_transient( self::CACHE_KEY, $release, self::CACHE_TTL );
+		return $release;
 	}
 
-	public static function get_current_version(): string {
-		if ( ! function_exists( 'get_plugin_data' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/plugin.php';
-		}
-		$file = WP_PLUGIN_DIR . '/' . self::PLUGIN_SLUG;
-		if ( file_exists( $file ) ) {
-			$data = get_plugin_data( $file, false, false );
-			if ( ! empty( $data['Version'] ) ) {
-				return (string) $data['Version'];
-			}
-		}
-		return '1.0.0';
-	}
-
-	public static function inject_update( $transient ) {
-		if ( empty( $transient->checked ) ) {
+	public static function check_for_update( $transient ) {
+		if ( ! is_object( $transient ) ) {
 			return $transient;
 		}
 
-		$current = $transient->checked[ self::PLUGIN_SLUG ] ?? self::get_current_version();
-		$latest  = self::get_latest_release();
+		$latest  = self::get_latest_release( false );
+		$current = self::get_current_version();
 
-		if ( $latest && ! empty( $latest['package'] ) && version_compare( $latest['version'], $current, '>' ) ) {
-			$transient->response[ self::PLUGIN_SLUG ] = (object) [
+		if ( $latest && version_compare( $latest['version'], $current, '>' ) && ! empty( $latest['package'] ) ) {
+			$item = (object) [
 				'slug'        => 'presstostatic',
 				'plugin'      => self::PLUGIN_SLUG,
 				'new_version' => $latest['version'],
 				'url'         => $latest['url'],
 				'package'     => $latest['package'],
-				'tested'      => get_bloginfo( 'version' ),
 			];
+			$transient->response[ self::PLUGIN_SLUG ] = $item;
 		}
 
 		return $transient;
 	}
 
-	public static function plugin_info( $result, string $action, $args ) {
+	public static function plugin_info( $res, string $action, $args ) {
 		if ( 'plugin_information' !== $action || ( $args->slug ?? '' ) !== 'presstostatic' ) {
-			return $result;
+			return $res;
 		}
 
-		$latest = self::get_latest_release();
+		$latest = self::get_latest_release( false );
 		if ( ! $latest ) {
-			return $result;
+			return $res;
 		}
 
 		return (object) [
 			'name'          => 'PressToStatic',
 			'slug'          => 'presstostatic',
 			'version'       => $latest['version'],
-			'author'        => '<a href="https://github.com/dev-oryktos">Oryktos</a>',
-			'homepage'      => 'https://github.com/' . self::REPO_SLUG,
+			'author'        => '<a href="https://github.com/dev-oryktos">dev-oryktos</a>',
+			'homepage'      => 'https://github.com/' . self::GITHUB_REPO,
 			'download_link' => $latest['package'],
-			'last_updated'  => $latest['published_at'],
 			'sections'      => [
-				'description' => 'Static site generator & edge deployer for WordPress (Cloudflare Workers, Cloudflare Pages, GitHub Pages, Astro).',
-				'changelog'   => nl2br( esc_html( $latest['changelog'] ) ),
+				'changelog' => nl2br( esc_html( $latest['changelog'] ) ),
 			],
 		];
 	}
 
-	public static function maybe_auto_update( $update, $item ) {
-		if ( isset( $item->plugin ) && self::PLUGIN_SLUG === $item->plugin ) {
-			if ( (bool) get_option( 'osp_auto_update', false ) ) {
-				return true;
-			}
+	public static function fix_zip_folder_name( string $source, string $remote_source, $upgrader, array $hook_extra = [] ): string {
+		if ( ( $hook_extra['plugin'] ?? '' ) !== self::PLUGIN_SLUG ) {
+			return $source;
 		}
-		return $update;
-	}
 
-	public static function clear_cache( $upgrader, array $options ): void {
-		if ( 'update' === ( $options['action'] ?? '' ) && 'plugin' === ( $options['type'] ?? '' ) ) {
-			delete_transient( self::TRANSIENT_KEY );
+		$desired = trailingslashit( $remote_source ) . 'presstostatic';
+		if ( $source !== $desired && @rename( $source, $desired ) ) {
+			return $desired;
 		}
+		return $source;
 	}
 }
