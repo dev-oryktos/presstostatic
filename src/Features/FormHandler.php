@@ -31,9 +31,10 @@ class FormHandler {
 			return 0;
 		}
 
-		if ( '' !== $webhook_url ) {
-			self::generate_handler_script( $export_dir, $webhook_url );
+		if ( '' === trim( $webhook_url ) ) {
+			return 0;
 		}
+		self::generate_handler_script( $export_dir, $webhook_url );
 
 		$count = 0;
 		$iterator = new \RecursiveIteratorIterator(
