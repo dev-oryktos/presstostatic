@@ -397,12 +397,12 @@
             </div>
             <div class="pts-field">
               <label>Cloudflare Account ID</label>
-              <input type="text" id="pts-account" value="${esc(state.settings.cf_account_id)}" placeholder="e.g. 8df81e4f7dd039500a92325c81efa2f6" />
+              <input type="text" id="pts-account" value="${esc(state.settings.cf_account_id)}" placeholder="e.g. a1b2c3d4e5f60718293a4b5c6d7e8f90" />
               <span style="font-size:11px;color:var(--pts-muted);">Found on the right sidebar of Cloudflare Workers & Pages.</span>
             </div>
             <div class="pts-field">
               <label>Worker / Project Name</label>
-              <input type="text" id="pts-project" value="${esc(state.settings.cf_project)}" placeholder="e.g. test-site" />
+              <input type="text" id="pts-project" value="${esc(state.settings.cf_project)}" placeholder="e.g. my-static-site" />
               <span style="font-size:11px;color:var(--pts-muted);">Becomes <strong><name>.your-subdomain.workers.dev</strong>.</span>
             </div>
             <div class="pts-field full">
