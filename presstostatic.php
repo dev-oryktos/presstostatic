@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OSP_VERSION', '1.1.4' );
+define( 'OSP_VERSION', '1.1.5' );
 define( 'OSP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'OSP_URL', plugin_dir_url( __FILE__ ) );
 
