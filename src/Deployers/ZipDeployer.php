@@ -2,12 +2,12 @@
 /**
  * Zip Deployer for PressToStatic.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Deployers;
+namespace OpenStaticPress\Deployers;
 
 /**
  * Bundles crawled static files into a downloadable Zip archive using ZipArchive.

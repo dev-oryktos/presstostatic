@@ -2,12 +2,12 @@
 /**
  * Netlify Deployer for PressToStatic.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Deployers;
+namespace OpenStaticPress\Deployers;
 
 /**
  * Uploads crawled static site zip or directories to Netlify via Netlify Deploys API.

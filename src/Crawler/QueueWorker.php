@@ -2,12 +2,12 @@
 /**
  * Queue Worker for crawl processing using Action Scheduler.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Crawler;
+namespace OpenStaticPress\Crawler;
 
 /**
  * Manages crawl queue and processes URL fetching, hashing, and child discovery via Action Scheduler.

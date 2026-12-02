@@ -2,12 +2,12 @@
 /**
  * GitHub Deployer for PressToStatic.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Deployers;
+namespace OpenStaticPress\Deployers;
 
 /**
  * Uploads crawled static files to a GitHub repository using the GitHub Trees API and WordPress HTTP API.

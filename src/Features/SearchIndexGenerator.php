@@ -4,12 +4,12 @@
  *
  * Generates search-index.json and bundles frontend search scripts (Fuse.js based).
  *
- * @package OpenPressToStatic\Features
+ * @package OpenStaticPress\Features
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Features;
+namespace OpenStaticPress\Features;
 
 /**
  * Class SearchIndexGenerator

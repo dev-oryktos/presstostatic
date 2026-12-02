@@ -2,12 +2,12 @@
 /**
  * Cloudflare Pages & Workers Static Assets Deployer for PressToStatic.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Deployers;
+namespace OpenStaticPress\Deployers;
 
 /**
  * Uploads crawled static files to Cloudflare Pages (*.pages.dev) or

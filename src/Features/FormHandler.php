@@ -4,12 +4,12 @@
  *
  * Provides static JS webhook forwarder / form handler script injection for static sites.
  *
- * @package OpenPressToStatic\Features
+ * @package OpenStaticPress\Features
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Features;
+namespace OpenStaticPress\Features;
 
 /**
  * Class FormHandler

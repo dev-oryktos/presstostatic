@@ -2,12 +2,12 @@
 /**
  * URL Discovery engine using DOMDocument.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Crawler;
+namespace OpenStaticPress\Crawler;
 
 /**
  * Extracts internal and external URLs from HTML content for crawling and asset collection.

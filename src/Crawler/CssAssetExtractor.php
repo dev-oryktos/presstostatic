@@ -2,12 +2,12 @@
 /**
  * CSS Asset Extractor using regular expressions.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Crawler;
+namespace OpenStaticPress\Crawler;
 
 /**
  * Extracts url(...) references from CSS stylesheets for asset crawling.

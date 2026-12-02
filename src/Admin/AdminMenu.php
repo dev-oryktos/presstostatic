@@ -4,12 +4,12 @@
  *
  * Registers the WordPress admin menu page for PressToStatic.
  *
- * @package OpenPressToStatic\Admin
+ * @package OpenStaticPress\Admin
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Admin;
+namespace OpenStaticPress\Admin;
 
 /**
  * Class AdminMenu

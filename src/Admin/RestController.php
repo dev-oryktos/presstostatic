@@ -4,21 +4,21 @@
  *
  * Registers WordPress REST API endpoints for PressToStatic admin dashboard.
  *
- * @package OpenPressToStatic\Admin
+ * @package OpenStaticPress\Admin
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Admin;
+namespace OpenStaticPress\Admin;
 
-use OpenPressToStatic\Crawler\QueueWorker;
-use OpenPressToStatic\Deployers\ZipDeployer;
-use OpenPressToStatic\Deployers\GitHubDeployer;
-use OpenPressToStatic\Deployers\CloudflareDeployer;
-use OpenPressToStatic\Deployers\NetlifyDeployer;
-use OpenPressToStatic\Features\SearchIndexGenerator;
-use OpenPressToStatic\Features\FormHandler;
-use OpenPressToStatic\Features\AstroGenerator;
+use OpenStaticPress\Crawler\QueueWorker;
+use OpenStaticPress\Deployers\ZipDeployer;
+use OpenStaticPress\Deployers\GitHubDeployer;
+use OpenStaticPress\Deployers\CloudflareDeployer;
+use OpenStaticPress\Deployers\NetlifyDeployer;
+use OpenStaticPress\Features\SearchIndexGenerator;
+use OpenStaticPress\Features\FormHandler;
+use OpenStaticPress\Features\AstroGenerator;
 
 /**
  * Class RestController

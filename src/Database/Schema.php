@@ -2,12 +2,12 @@
 /**
  * Database schema management for PressToStatic.
  *
- * @package OpenPressToStatic
+ * @package OpenStaticPress
  */
 
 declare(strict_types=1);
 
-namespace OpenPressToStatic\Database;
+namespace OpenStaticPress\Database;
 
 /**
  * Handles creation and management of custom database tables.
