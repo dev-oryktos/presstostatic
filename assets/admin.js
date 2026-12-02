@@ -10,12 +10,17 @@
     stepStatus: { 1: 'idle', 2: 'idle', 3: 'idle' },
     logs: ['Ready. Click "Publish Site Now" to crawl, build static HTML, and deploy to your edge target.'],
     notice: null,
+    updateInfo: {
+      current_version: '1.0.0',
+      latest_version: '1.0.0',
+      has_update: false,
+      release_url: ''
+    },
     status: {
       total_urls: 0,
       crawled_urls: 0,
       pending_jobs: 0,
-      last_deploy_url: '',
-      version: '1.0.0'
+      last_deploy_url: ''
     },
     settings: {
       export_format: 'static_html',
@@ -23,7 +28,8 @@
       cf_account_id: '',
       cf_project: '',
       cf_token: '',
-      form_webhook: ''
+      form_webhook: '',
+      auto_update: false
     }
   };
 
@@ -63,12 +69,40 @@
         state.settings.cf_account_id = cfg.cf_account_id || '';
         state.settings.cf_project = cfg.cf_project || '';
         state.settings.form_webhook = cfg.form_webhook || '';
+        state.settings.auto_update = Boolean(cfg.auto_update);
         if (cfg.last_deploy_url) state.status.last_deploy_url = cfg.last_deploy_url;
       }
-    } catch (e) {
-      // Fallback gracefully
-    }
+    } catch (e) {}
     render();
+  }
+
+  async function checkUpdates() {
+    if (state.busy) return;
+    state.busy = true;
+    state.notice = null;
+    render();
+    try {
+      const res = await api('/check-update', 'POST');
+      Object.assign(state.updateInfo, res);
+      if (res.has_update) {
+        state.notice = {
+          type: 'success',
+          text: `PressToStatic v${res.latest_version} is available! Update directly from Plugins → Installed Plugins or enable Auto-Updates.`
+        };
+        addLog(`New release found: v${res.latest_version} (current: v${res.current_version}).`);
+      } else {
+        state.notice = {
+          type: 'success',
+          text: `You are running the latest version (v${res.current_version}).`
+        };
+        addLog(`Plugin is up to date (v${res.current_version}).`);
+      }
+    } catch (err) {
+      state.notice = { type: 'error', text: err.message };
+    } finally {
+      state.busy = false;
+      render();
+    }
   }
 
   async function runStep(stepNum) {
@@ -118,7 +152,6 @@
         text: `Site published live to ${state.status.last_deploy_url || 'Cloudflare'}!`
       };
     } catch (e) {
-      // Handled in runStep
     } finally {
       state.busy = false;
       render();
@@ -136,15 +169,16 @@
         deployer_type: state.settings.deployer_type,
         cf_account_id: state.settings.cf_account_id,
         cf_project: state.settings.cf_project,
-        form_webhook: state.settings.form_webhook
+        form_webhook: state.settings.form_webhook,
+        auto_update: state.settings.auto_update
       };
       if (state.settings.cf_token.trim()) {
         payload.cf_token = state.settings.cf_token.trim();
       }
       await api('/settings', 'POST', payload);
       state.settings.cf_token = '';
-      state.notice = { type: 'success', text: 'Deployment settings saved.' };
-      addLog('Saved deployment configuration.');
+      state.notice = { type: 'success', text: 'Deployment & auto-update settings saved.' };
+      addLog(`Saved settings (Auto-Updates: ${state.settings.auto_update ? 'Enabled' : 'Disabled'}).`);
     } catch (err) {
       state.notice = { type: 'error', text: err.message };
     } finally {
@@ -180,26 +214,36 @@
         <div class="pts-brand">
           <div class="pts-logo-badge">P2S</div>
           <div class="pts-title-group">
-            <h1>PressToStatic</h1>
+            <h1>PressToStatic <span style="font-size:12px;font-weight:600;color:var(--pts-muted);margin-left:6px;">v${esc(state.updateInfo.current_version)}</span></h1>
             <p>Target: <strong>${esc(targetLabel)}</strong> • Format: <strong>${state.settings.export_format === 'astro' ? 'Astro Project' : 'Static HTML'}</strong></p>
           </div>
         </div>
         <div class="pts-header-actions">
+          <button id="pts-check-update" class="pts-btn" ${state.busy ? 'disabled' : ''}>
+            ${state.updateInfo.has_update ? `⬆ Update v${esc(state.updateInfo.latest_version)}` : 'Check Updates'}
+          </button>
           ${liveUrl ? `<span class="pts-pill"><span class="pts-dot"></span>Live</span>
             <a class="pts-btn" href="${esc(liveUrl)}" target="_blank" rel="noopener">Open Live Site ↗</a>` : ''}
         </div>
       </div>
 
+      ${state.updateInfo.has_update ? `
+        <div class="pts-banner success">
+          <span><strong>New version available:</strong> PressToStatic v${esc(state.updateInfo.latest_version)} is ready.</span>
+          <a class="pts-btn" href="plugins.php">Update in Plugins →</a>
+        </div>
+      ` : ''}
+
       ${state.notice ? `
         <div class="pts-banner ${state.notice.type}">
           <span>${esc(state.notice.text)}</span>
-          ${liveUrl && state.notice.type === 'success' ? `<a href="${esc(liveUrl)}" target="_blank" rel="noopener">Visit ${esc(liveUrl)} ↗</a>` : ''}
+          ${liveUrl && state.notice.type === 'success' && !state.updateInfo.has_update ? `<a href="${esc(liveUrl)}" target="_blank" rel="noopener">Visit ${esc(liveUrl)} ↗</a>` : ''}
         </div>
       ` : ''}
 
       <div class="pts-tabs">
         <button class="pts-tab ${state.tab === 'publish' ? 'active' : ''}" data-tab="publish">Publish & Pipeline</button>
-        <button class="pts-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">Target & Credentials</button>
+        <button class="pts-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">Target, Credentials & Updates</button>
       </div>
 
       ${state.tab === 'publish' ? `
@@ -228,8 +272,8 @@
               <div class="pts-stat-val">${state.status.pending_jobs}</div>
             </div>
             <div class="pts-stat">
-              <div class="pts-stat-label">Build Mode</div>
-              <div class="pts-stat-val" style="font-size:15px;padding-top:4px;">${state.settings.export_format === 'astro' ? 'Astro' : 'Static HTML'}</div>
+              <div class="pts-stat-label">Auto-Updates</div>
+              <div class="pts-stat-val" style="font-size:15px;padding-top:4px;">${state.settings.auto_update ? 'Enabled ✓' : 'Manual'}</div>
             </div>
           </div>
 
@@ -310,6 +354,12 @@
               <label>Static Form Webhook URL <span style="font-weight:400;color:var(--pts-muted);">(Optional)</span></label>
               <input type="url" id="pts-webhook" value="${esc(state.settings.form_webhook)}" placeholder="https://formspree.io/f/..." />
             </div>
+            <div class="pts-field full" style="background:#f8fafc;border:1px solid var(--pts-border);border-radius:8px;padding:12px 14px;">
+              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin:0;">
+                <input type="checkbox" id="pts-autoupdate" ${state.settings.auto_update ? 'checked' : ''} style="width:16px;height:16px;" />
+                <span>Enable automatic background updates when new PressToStatic releases arrive on GitHub</span>
+              </label>
+            </div>
           </div>
 
           <div style="margin-top:20px;display:flex;gap:12px;">
@@ -325,6 +375,9 @@
         render();
       });
     });
+
+    const checkBtn = document.getElementById('pts-check-update');
+    if (checkBtn) checkBtn.addEventListener('click', checkUpdates);
 
     const pubBtn = document.getElementById('pts-publish-all');
     if (pubBtn) pubBtn.addEventListener('click', publishAll);
@@ -357,6 +410,7 @@
       document.getElementById('pts-project').addEventListener('input', e => state.settings.cf_project = e.target.value);
       document.getElementById('pts-token').addEventListener('input', e => state.settings.cf_token = e.target.value);
       document.getElementById('pts-webhook').addEventListener('input', e => state.settings.form_webhook = e.target.value);
+      document.getElementById('pts-autoupdate').addEventListener('change', e => state.settings.auto_update = e.target.checked);
       form.addEventListener('submit', saveSettings);
     }
   }

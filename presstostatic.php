@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       PressToStatic
  * Description:       100% open-source static site generator for WordPress with GitHub, Cloudflare Pages, and client-side search included.
- * Version:           0.1.0
+ * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Open Source Contributors
@@ -13,7 +13,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'OSP_VERSION', '0.1.0' );
+define( 'OSP_VERSION', '1.0.0' );
 define( 'OSP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'OSP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -36,5 +36,11 @@ if ( class_exists( 'OpenStaticPress\\Admin\\AdminMenu' ) ) {
 register_activation_hook( __FILE__, function () {
 	if ( class_exists( 'OpenStaticPress\\Database\\Schema' ) ) {
 		\OpenStaticPress\Database\Schema::create_tables();
+	}
+} );
+
+add_action( 'plugins_loaded', static function () {
+	if ( class_exists( \OpenStaticPress\Admin\GitHubUpdater::class ) ) {
+		\OpenStaticPress\Admin\GitHubUpdater::register();
 	}
 } );

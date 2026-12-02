@@ -409,7 +409,18 @@ final class RestController {
 			update_option( 'osp_export_format', sanitize_text_field( $params['export_format'] ) );
 		}
 		if ( isset( $params['deployer_type'] ) ) {
-			update_option( 'osp_deployer_type', sanitize_text_field( $params['deployer_type'] ) );
+			if ( isset( $params['auto_update'] ) ) {
+			$auto = (bool) $params['auto_update'];
+			update_option( 'osp_auto_update', $auto );
+			$auto_list = (array) get_site_option( 'auto_update_plugins', [] );
+			if ( $auto && ! in_array( 'presstostatic/presstostatic.php', $auto_list, true ) ) {
+				$auto_list[] = 'presstostatic/presstostatic.php';
+			} elseif ( ! $auto ) {
+				$auto_list = array_values( array_diff( $auto_list, [ 'presstostatic/presstostatic.php' ] ) );
+			}
+			update_site_option( 'auto_update_plugins', $auto_list );
+		}
+		update_option( 'osp_deployer_type', sanitize_text_field( $params['deployer_type'] ) );
 		}
 		if ( isset( $params['github_repo'] ) ) {
 			update_option( 'osp_github_repo', sanitize_text_field( $params['github_repo'] ) );
@@ -449,5 +460,19 @@ final class RestController {
 			],
 			200
 		);
+	}
+
+	public static function check_update(): \WP_REST_Response {
+		$current = \OpenStaticPress\Admin\GitHubUpdater::get_current_version();
+		$latest  = \OpenStaticPress\Admin\GitHubUpdater::get_latest_release( true );
+		delete_site_transient( 'update_plugins' );
+		$has_update = ( $latest && version_compare( $latest['version'], $current, '>' ) );
+		return rest_ensure_response( [
+			'current_version' => $current,
+			'latest_version'  => $latest['version'] ?? $current,
+			'has_update'      => $has_update,
+			'release_url'     => $latest['url'] ?? '',
+			'changelog'       => $latest['changelog'] ?? '',
+		] );
 	}
 }
