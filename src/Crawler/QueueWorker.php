@@ -224,7 +224,7 @@ final class QueueWorker {
 	private static function generate_production_files( string $export_dir, string $home_url, bool $ssl_verify ): void {
 		$base = rtrim( $home_url, '/' );
 
-		// 1. Export sitemap.xml (checks /sitemap.xml first for Yoast/RankMath, falls back to /wp-sitemap.xml)
+		// 1. Export sitemap.xml (checks /sitemap.xml first for Yoast/RankMath, falls back to /wp-sitemap.xml or generated static sitemap)
 		foreach ( [ '/sitemap.xml', '/wp-sitemap.xml' ] as $sitemap_path ) {
 			$res = wp_remote_get( $base . $sitemap_path, [ 'timeout' => 15, 'sslverify' => $ssl_verify ] );
 			if ( ! is_wp_error( $res ) && 200 === wp_remote_retrieve_response_code( $res ) ) {

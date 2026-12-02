@@ -9,19 +9,8 @@ declare(strict_types=1);
 
 namespace OpenStaticPress\Deployers;
 
-/**
- * Uploads crawled static files to Cloudflare Pages (*.pages.dev) or
- * Cloudflare Workers Static Assets (*.workers.dev).
- */
 final class CloudflareDeployer {
 
-	/**
-	 * Deploy directory contents to Cloudflare Pages or Cloudflare Workers.
-	 *
-	 * @param string $source_dir Absolute path of the directory containing static files.
-	 * @param array  $config     Configuration array: api_token, account_id, project_name, mode ('pages'|'workers').
-	 * @return array|\WP_Error   Response array on success, WP_Error on failure.
-	 */
 	public static function deploy( string $source_dir, array $config ) {
 		$api_token    = sanitize_text_field( $config['api_token'] ?? '' );
 		$account_id   = sanitize_text_field( $config['account_id'] ?? '' );
@@ -55,12 +44,6 @@ final class CloudflareDeployer {
 		return self::deploy_to_pages( $account_id, $project_name, $api_token, $files_data );
 	}
 
-	/**
-	 * Collect all files in source_dir with 32-char hex hashes and MIME types.
-	 *
-	 * @param string $source_dir Export directory.
-	 * @return array<string, array{path: string, hash: string, content: string, mime: string}>
-	 */
 	private static function collect_files( string $source_dir ): array {
 		$iterator = new \RecursiveIteratorIterator(
 			new \RecursiveDirectoryIterator( $source_dir, \RecursiveDirectoryIterator::SKIP_DOTS ),
@@ -84,8 +67,7 @@ final class CloudflareDeployer {
 				continue;
 			}
 
-			// Cloudflare Pages & Workers asset keys use 32-char hex hashes.
-			$hash = substr( hash( 'sha256', $content ), 0, 32 );
+			$hash               = substr( hash( 'sha256', $content ), 0, 32 );
 			$result[ $web_path ] = [
 				'path'    => $real_path,
 				'hash'    => $hash,
@@ -97,16 +79,12 @@ final class CloudflareDeployer {
 		return $result;
 	}
 
-	/**
-	 * Deploy to Cloudflare Pages via Direct Upload JWT flow.
-	 */
 	private static function deploy_to_pages( string $account_id, string $project_name, string $api_token, array $files_data ) {
 		$auth_headers = [
 			'Authorization' => 'Bearer ' . $api_token,
 			'User-Agent'    => 'PressToStatic-WordPress-Plugin',
 		];
 
-		// 1. Ensure Pages project exists (create automatically if 404).
 		$project_url = sprintf( 'https://api.cloudflare.com/client/v4/accounts/%s/pages/projects/%s', $account_id, $project_name );
 		$check       = wp_remote_get( $project_url, [ 'headers' => $auth_headers, 'timeout' => 30 ] );
 
@@ -125,29 +103,22 @@ final class CloudflareDeployer {
 			if ( is_wp_error( $create ) ) {
 				return $create;
 			}
-			$create_code = wp_remote_retrieve_response_code( $create );
-			if ( $create_code >= 400 ) {
+			if ( wp_remote_retrieve_response_code( $create ) >= 400 ) {
 				$err = json_decode( wp_remote_retrieve_body( $create ), true );
 				return new \WP_Error( 'osp_cf_create_err', $err['errors'][0]['message'] ?? 'Could not create Cloudflare Pages project.' );
 			}
 		}
 
-		// 2. Get Direct Upload JWT token.
-		$token_res = wp_remote_get(
-			$project_url . '/upload-token',
-			[ 'headers' => $auth_headers, 'timeout' => 30 ]
-		);
+		$token_res = wp_remote_get( $project_url . '/upload-token', [ 'headers' => $auth_headers, 'timeout' => 30 ] );
 		if ( is_wp_error( $token_res ) ) {
 			return $token_res;
 		}
 		$token_body = json_decode( wp_remote_retrieve_body( $token_res ), true );
 		$jwt        = $token_body['result']['jwt'] ?? '';
 		if ( empty( $jwt ) ) {
-			$msg = $token_body['errors'][0]['message'] ?? 'Failed to obtain Cloudflare Pages upload token. Ensure token has Cloudflare Pages: Edit permission.';
-			return new \WP_Error( 'osp_cf_jwt_err', $msg );
+			return new \WP_Error( 'osp_cf_jwt_err', $token_body['errors'][0]['message'] ?? 'Failed to obtain Cloudflare Pages upload token.' );
 		}
 
-		// 3. Upload assets batch to /client/v4/pages/assets/upload.
 		$upload_payload = [];
 		$manifest       = [];
 		$hashes         = [];
@@ -182,7 +153,6 @@ final class CloudflareDeployer {
 			return new \WP_Error( 'osp_cf_upload_err', $err['errors'][0]['message'] ?? 'Failed uploading files to Cloudflare Pages.' );
 		}
 
-		// Register hashes.
 		wp_remote_post(
 			'https://api.cloudflare.com/client/v4/pages/assets/upsert-hashes',
 			[
@@ -195,7 +165,6 @@ final class CloudflareDeployer {
 			]
 		);
 
-		// 4. Create deployment with manifest via multipart/form-data.
 		$boundary = wp_generate_password( 24, false );
 		$body     = "--{$boundary}\r\n"
 			. "Content-Disposition: form-data; name=\"manifest\"\r\n\r\n"
@@ -232,9 +201,6 @@ final class CloudflareDeployer {
 		];
 	}
 
-	/**
-	 * Deploy to Cloudflare Workers Static Assets (*.workers.dev).
-	 */
 	private static function deploy_to_workers( string $account_id, string $worker_name, string $api_token, array $files_data ) {
 		$auth_headers = [
 			'Authorization' => 'Bearer ' . $api_token,
@@ -251,7 +217,6 @@ final class CloudflareDeployer {
 			$by_hash[ $item['hash'] ] = $item;
 		}
 
-		// 1. Start Workers assets upload session.
 		$session_url = sprintf( 'https://api.cloudflare.com/client/v4/accounts/%s/workers/scripts/%s/assets-upload-session', $account_id, $worker_name );
 		$session_res = wp_remote_post(
 			$session_url,
@@ -267,13 +232,12 @@ final class CloudflareDeployer {
 		$session_code = wp_remote_retrieve_response_code( $session_res );
 		$session_body = json_decode( wp_remote_retrieve_body( $session_res ), true );
 		if ( $session_code >= 400 ) {
-			return new \WP_Error( 'osp_cf_worker_session_err', $session_body['errors'][0]['message'] ?? 'Failed to start Cloudflare Workers asset session. Ensure token has Workers: Edit permission.' );
+			return new \WP_Error( 'osp_cf_worker_session_err', $session_body['errors'][0]['message'] ?? 'Failed to start Cloudflare Workers asset session.' );
 		}
 
 		$jwt     = $session_body['result']['jwt'] ?? '';
 		$buckets = $session_body['result']['buckets'] ?? [];
 
-		// 2. Upload requested asset buckets.
 		foreach ( $buckets as $bucket ) {
 			$boundary = wp_generate_password( 24, false );
 			$body     = '';
@@ -309,13 +273,45 @@ final class CloudflareDeployer {
 			}
 		}
 
-		// 3. Deploy minimal static-assets worker script with completion JWT.
-		$worker_js = 'export default { async fetch(request, env) { return env.ASSETS.fetch(request); } };';
-		$metadata  = [
+		// Plugin-managed Worker script with production caching & security headers.
+		$worker_js = <<<'JS'
+export default {
+  async fetch(request, env) {
+    const res = await env.ASSETS.fetch(request);
+    const headers = new Headers(res.headers);
+    const pathname = new URL(request.url).pathname;
+
+    headers.set('X-Content-Type-Options', 'nosniff');
+    headers.set('X-Frame-Options', 'SAMEORIGIN');
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+
+    if (/\.(css|js|png|jpg|jpeg|webp|gif|svg|ico|woff|woff2|ttf|eot)$/i.test(pathname)) {
+      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else {
+      headers.set('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
+    }
+
+    return new Response(res.body, {
+      status: res.status,
+      statusText: res.statusText,
+      headers,
+    });
+  },
+};
+JS;
+
+		$metadata = [
 			'main_module'        => 'worker.js',
 			'compatibility_date' => '2024-11-01',
-			'assets'      => [ 'jwt' => $jwt, 'config' => [ 'not_found_handling' => '404-page', 'html_handling' => 'auto-trailing-slash' ] ],
-			'bindings'    => [
+			'assets'             => [
+				'jwt'    => $jwt,
+				'config' => [
+					'not_found_handling' => '404-page',
+					'html_handling'      => 'auto-trailing-slash',
+				],
+			],
+			'bindings'           => [
 				[ 'type' => 'assets', 'name' => 'ASSETS' ],
 			],
 		];
@@ -352,7 +348,6 @@ final class CloudflareDeployer {
 			return new \WP_Error( 'osp_cf_worker_put_err', $put_body['errors'][0]['message'] ?? 'Failed to publish Cloudflare Worker.' );
 		}
 
-		// Enable workers.dev subdomain route.
 		wp_remote_post(
 			sprintf( 'https://api.cloudflare.com/client/v4/accounts/%s/workers/scripts/%s/subdomain', $account_id, $worker_name ),
 			[
@@ -362,7 +357,6 @@ final class CloudflareDeployer {
 			]
 		);
 
-		// Fetch workers.dev account subdomain for exact live URL.
 		$sub_res  = wp_remote_get(
 			sprintf( 'https://api.cloudflare.com/client/v4/accounts/%s/workers/subdomain', $account_id ),
 			[ 'headers' => $auth_headers, 'timeout' => 20 ]
@@ -379,9 +373,6 @@ final class CloudflareDeployer {
 		];
 	}
 
-	/**
-	 * Detect MIME type by file extension.
-	 */
 	private static function detect_mime( string $path ): string {
 		$ext = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
 		$map = [
