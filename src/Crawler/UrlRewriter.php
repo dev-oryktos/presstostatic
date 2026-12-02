@@ -27,6 +27,7 @@ final class UrlRewriter {
 		$html = self::rewrite_urls( $html, $site_url, $target_url );
 		$html = self::ensure_production_seo( $html, $target_url );
 		$html = self::optimize_head_performance( $html );
+		$html = self::optimize_accessibility( $html );
 
 		return $html;
 	}
@@ -211,5 +212,71 @@ final class UrlRewriter {
 			},
 			$content
 		);
+	}
+
+	/**
+	 * Ensure form controls (<input>, <select>, <textarea>) have explicit accessible labels
+	 * when paired with an adjacent <label> or placeholder.
+	 */
+	public static function optimize_accessibility( string $html ): string {
+		// Link <label ...>Label Text</label> immediately followed by <input|select|textarea ...> if missing id/for
+		$html = (string) preg_replace_callback(
+			'/<label\b([^>]*)>(.*?)<\/label>(\s*)<(input|select|textarea)\b([^>]*)>/is',
+			static function ( array $m ): string {
+				$label_attrs = $m[1];
+				$label_text  = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $m[2] ) ) );
+				$space       = $m[3];
+				$tag         = $m[4];
+				$ctrl_attrs  = $m[5];
+
+				$clean_label_name = rtrim( str_replace( '*', '', $label_text ) );
+				if ( '' === $clean_label_name ) {
+					return $m[0];
+				}
+
+				$id = '';
+				if ( preg_match( '/\bid=(["\'])([^"\']+)/i', $ctrl_attrs, $id_m ) ) {
+					$id = $id_m[2];
+				} elseif ( preg_match( '/\bname=(["\'])([^"\']+)/i', $ctrl_attrs, $name_m ) ) {
+					$id = preg_replace( '/[^a-zA-Z0-9_-]/', '-', $name_m[2] );
+					$ctrl_attrs .= ' id="' . esc_attr( $id ) . '"';
+				} else {
+					$id = 'p2s-field-' . substr( md5( $clean_label_name . $ctrl_attrs ), 0, 8 );
+					$ctrl_attrs .= ' id="' . esc_attr( $id ) . '"';
+				}
+
+				if ( ! preg_match( '/\bfor=/i', $label_attrs ) ) {
+					$label_attrs .= ' for="' . esc_attr( $id ) . '"';
+				}
+				if ( ! preg_match( '/\baria-label=/i', $ctrl_attrs ) ) {
+					$ctrl_attrs .= ' aria-label="' . esc_attr( $clean_label_name ) . '"';
+				}
+
+				return '<label' . $label_attrs . ')>' . $m[2] . '</label>' . $space . '<' . $tag . $ctrl_attrs . ')>';
+			},
+			$html
+		);
+
+		// Add aria-label fallback from placeholder on any remaining unlabeled <input|select|textarea>
+		$html = (string) preg_replace_callback(
+			'/<(input|select|textarea)\b([^>]*)>/i',
+			static function ( array $m ): string {
+				$tag   = $m[1];
+				$attrs = $m[2];
+				if ( preg_match( '/\b(?:aria-label|aria-labelledby)=/i', $attrs ) ) {
+					return $m[0];
+				}
+				if ( preg_match( '/\bplaceholder=(["\'])([^"\']+)/i', $attrs, $ph ) ) {
+					$label = trim( rtrim( $ph[2], '*' ) );
+					if ( '' !== $label ) {
+						return '<' . $tag . $attrs . ' aria-label="' . esc_attr( $label ) . '"' . ')>';
+					}
+				}
+				return $m[0];
+			},
+			$html
+		);
+
+		return $html;
 	}
 }
