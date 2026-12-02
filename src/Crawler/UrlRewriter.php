@@ -2,12 +2,12 @@
 /**
  * URL Rewriter and WordPress head bloat stripper.
  *
- * @package OpenStaticPress
+ * @package OpenPressToStatic
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Crawler;
+namespace OpenPressToStatic\Crawler;
 
 /**
  * Rewrites absolute URLs in HTML/assets to static relative/absolute paths

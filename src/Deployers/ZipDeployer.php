@@ -1,13 +1,13 @@
 <?php
 /**
- * Zip Deployer for Open Static Press.
+ * Zip Deployer for PressToStatic.
  *
- * @package OpenStaticPress
+ * @package OpenPressToStatic
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Deployers;
+namespace OpenPressToStatic\Deployers;
 
 /**
  * Bundles crawled static files into a downloadable Zip archive using ZipArchive.

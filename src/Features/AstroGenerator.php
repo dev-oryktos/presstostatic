@@ -4,10 +4,10 @@
  *
  * Converts a crawled static site export directory into a valid Astro project.
  *
- * @package OpenStaticPress\Features
+ * @package OpenPressToStatic\Features
  */
 
-namespace OpenStaticPress\Features;
+namespace OpenPressToStatic\Features;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;

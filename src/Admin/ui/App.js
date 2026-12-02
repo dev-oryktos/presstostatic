@@ -130,7 +130,7 @@ export default function App() {
 
     return (
         <div className="wrap" style={{ maxWidth: '900px', marginTop: '20px' }}>
-            <h1>StaticPress Dashboard</h1>
+            <h1>PressToStatic Dashboard</h1>
             {message && (
                 <div className="notice notice-info inline" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <p style={{ margin: '10px 0' }}>{message}</p>
@@ -180,7 +180,7 @@ export default function App() {
                 <details style={{ marginBottom: '20px', background: '#f6f7f7', padding: '15px', border: '1px solid #c3c4c7', borderRadius: '4px' }}>
                     <summary style={{ fontWeight: '600', cursor: 'pointer', fontSize: '14px' }}>📖 Setup Guide & Where to Get Credentials (Click to Expand)</summary>
                     <div style={{ marginTop: '12px', fontSize: '13px', lineHeight: '1.5' }}>
-                        <p>Welcome to <strong>StaticPress</strong>! Follow this quick guide to obtain your credentials and set up automated publishing:</p>
+                        <p>Welcome to <strong>PressToStatic</strong>! Follow this quick guide to obtain your credentials and set up automated publishing:</p>
                         
                         <h3 style={{ fontSize: '14px', margin: '10px 0 5px' }}>1. GitHub Pages / Repository Push</h3>
                         <ul style={{ listStyleType: 'disc', paddingLeft: '20px', margin: '5px 0' }}>

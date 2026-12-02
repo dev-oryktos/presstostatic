@@ -2,23 +2,23 @@
 /**
  * RestController.php
  *
- * Registers WordPress REST API endpoints for Open Static Press admin dashboard.
+ * Registers WordPress REST API endpoints for PressToStatic admin dashboard.
  *
- * @package OpenStaticPress\Admin
+ * @package OpenPressToStatic\Admin
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Admin;
+namespace OpenPressToStatic\Admin;
 
-use OpenStaticPress\Crawler\QueueWorker;
-use OpenStaticPress\Deployers\ZipDeployer;
-use OpenStaticPress\Deployers\GitHubDeployer;
-use OpenStaticPress\Deployers\CloudflareDeployer;
-use OpenStaticPress\Deployers\NetlifyDeployer;
-use OpenStaticPress\Features\SearchIndexGenerator;
-use OpenStaticPress\Features\FormHandler;
-use OpenStaticPress\Features\AstroGenerator;
+use OpenPressToStatic\Crawler\QueueWorker;
+use OpenPressToStatic\Deployers\ZipDeployer;
+use OpenPressToStatic\Deployers\GitHubDeployer;
+use OpenPressToStatic\Deployers\CloudflareDeployer;
+use OpenPressToStatic\Deployers\NetlifyDeployer;
+use OpenPressToStatic\Features\SearchIndexGenerator;
+use OpenPressToStatic\Features\FormHandler;
+use OpenPressToStatic\Features\AstroGenerator;
 
 /**
  * Class RestController

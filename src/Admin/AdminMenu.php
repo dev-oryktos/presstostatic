@@ -2,14 +2,14 @@
 /**
  * AdminMenu.php
  *
- * Registers the WordPress admin menu page for StaticPress.
+ * Registers the WordPress admin menu page for PressToStatic.
  *
- * @package OpenStaticPress\Admin
+ * @package OpenPressToStatic\Admin
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Admin;
+namespace OpenPressToStatic\Admin;
 
 /**
  * Class AdminMenu
@@ -31,10 +31,10 @@ final class AdminMenu {
 	 */
 	public static function register_menu(): void {
 		add_menu_page(
-			__( 'StaticPress', 'open-static-press' ),
-			__( 'StaticPress', 'open-static-press' ),
+			__( 'PressToStatic', 'presstostatic' ),
+			__( 'PressToStatic', 'presstostatic' ),
 			'manage_options',
-			'open-static-press',
+			'presstostatic',
 			[ self::class, 'render_dashboard' ],
 			'dashicons-cloud-upload',
 			30

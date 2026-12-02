@@ -1,13 +1,13 @@
 <?php
 /**
- * GitHub Deployer for Open Static Press.
+ * GitHub Deployer for PressToStatic.
  *
- * @package OpenStaticPress
+ * @package OpenPressToStatic
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Deployers;
+namespace OpenPressToStatic\Deployers;
 
 /**
  * Uploads crawled static files to a GitHub repository using the GitHub Trees API and WordPress HTTP API.
@@ -29,22 +29,22 @@ final class GitHubDeployer {
 		$token          = $config['token'] ?? '';
 		$repo           = $config['repo'] ?? '';
 		$branch         = $config['branch'] ?? 'main';
-		$commit_message = $config['commit_message'] ?? 'Deploy static site via Open Static Press';
+		$commit_message = $config['commit_message'] ?? 'Deploy static site via PressToStatic';
 
 		if ( empty( $token ) || empty( $repo ) ) {
-			return new \WP_Error( 'osp_github_config_error', __( 'GitHub token and repository (owner/repo) are required.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_github_config_error', __( 'GitHub token and repository (owner/repo) are required.', 'presstostatic' ) );
 		}
 
 		$source_dir = rtrim( $source_dir, '/\\' );
 		if ( ! is_dir( $source_dir ) ) {
-			return new \WP_Error( 'osp_github_dir_error', __( 'Source directory does not exist.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_github_dir_error', __( 'Source directory does not exist.', 'presstostatic' ) );
 		}
 
 		$api_base = 'https://api.github.com/repos/' . sanitize_text_field( $repo );
 		$headers  = [
 			'Authorization' => 'Bearer ' . sanitize_text_field( $token ),
 			'Accept'        => 'application/vnd.github+json',
-			'User-Agent'    => 'Open-Static-Press-WordPress-Plugin',
+			'User-Agent'    => 'PressToStatic-WordPress-Plugin',
 			'X-GitHub-Api-Version' => '2022-11-28',
 		];
 
@@ -116,7 +116,7 @@ final class GitHubDeployer {
 			$blob_data = json_decode( wp_remote_retrieve_body( $blob_response ), true );
 
 			if ( 201 !== $blob_code || empty( $blob_data['sha'] ) ) {
-				return new \WP_Error( 'osp_github_blob_error', sprintf( __( 'Failed to create GitHub blob for file: %s', 'open-static-press' ), $relative_path ) );
+				return new \WP_Error( 'osp_github_blob_error', sprintf( __( 'Failed to create GitHub blob for file: %s', 'presstostatic' ), $relative_path ) );
 			}
 
 			$tree_items[] = [
@@ -128,7 +128,7 @@ final class GitHubDeployer {
 		}
 
 		if ( empty( $tree_items ) ) {
-			return new \WP_Error( 'osp_github_empty_tree', __( 'No files found to deploy to GitHub.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_github_empty_tree', __( 'No files found to deploy to GitHub.', 'presstostatic' ) );
 		}
 
 		// 3. Create a new tree
@@ -154,7 +154,7 @@ final class GitHubDeployer {
 		$tree_data = json_decode( wp_remote_retrieve_body( $tree_response ), true );
 
 		if ( 201 !== $tree_code || empty( $tree_data['sha'] ) ) {
-			return new \WP_Error( 'osp_github_tree_error', __( 'Failed to create GitHub tree.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_github_tree_error', __( 'Failed to create GitHub tree.', 'presstostatic' ) );
 		}
 
 		$new_tree_sha = $tree_data['sha'];
@@ -183,7 +183,7 @@ final class GitHubDeployer {
 		$commit_data = json_decode( wp_remote_retrieve_body( $commit_response ), true );
 
 		if ( 201 !== $commit_code || empty( $commit_data['sha'] ) ) {
-			return new \WP_Error( 'osp_github_commit_error', __( 'Failed to create GitHub commit.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_github_commit_error', __( 'Failed to create GitHub commit.', 'presstostatic' ) );
 		}
 
 		$new_commit_sha = $commit_data['sha'];
@@ -211,7 +211,7 @@ final class GitHubDeployer {
 
 		$update_ref_code = wp_remote_retrieve_response_code( $update_ref_response );
 		if ( 200 !== $update_ref_code && 201 !== $update_ref_code ) {
-			return new \WP_Error( 'osp_github_ref_error', __( 'Failed to update GitHub branch reference.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_github_ref_error', __( 'Failed to update GitHub branch reference.', 'presstostatic' ) );
 		}
 
 		return [

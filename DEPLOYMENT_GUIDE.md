@@ -1,6 +1,6 @@
-# Deployment & CI/CD Guide — StaticPress
+# Deployment & CI/CD Guide — PressToStatic
 
-This guide provides step-by-step instructions for obtaining credentials, setting up deployment targets, and configuring automated builds for **StaticPress**.
+This guide provides step-by-step instructions for obtaining credentials, setting up deployment targets, and configuring automated builds for **PressToStatic**.
 
 ---
 
@@ -12,12 +12,12 @@ To push your static export directly to a GitHub repository:
    - Go to [github.com/new](https://github.com/new).
    - Enter your repository name (e.g. `my-static-site`).
    - Select **Public** or **Private** and click **Create repository**.
-   - In StaticPress settings, enter this as `owner/repo` (e.g. `octocat/my-static-site`).
+   - In PressToStatic settings, enter this as `owner/repo` (e.g. `octocat/my-static-site`).
 
 2. **Generate Fine-Grained Personal Access Token**:
    - Go to [GitHub Developer Settings Tokens](https://github.com/settings/tokens?type=beta).
    - Click **Generate new token**.
-   - Give it a name (e.g. `StaticPress`), set an expiration, and select your repository under **Repository access** ("Only select repositories").
+   - Give it a name (e.g. `PressToStatic`), set an expiration, and select your repository under **Repository access** ("Only select repositories").
    - Under **Repository permissions**, find **Contents** and set permission to **Read and write**.
    - Click **Generate token** and copy the `ghp_...` or `github_pat_...` token into the WordPress settings.
 
@@ -39,7 +39,7 @@ To deploy your static site directly to Cloudflare Pages:
    - Click **Create Token**.
    - Use the **Create custom token** template or select the **Cloudflare Pages: Edit** permission template.
    - Set account resource scope to your account.
-   - Click **Continue to summary** and **Create Token**, then paste the token into StaticPress.
+   - Click **Continue to summary** and **Create Token**, then paste the token into PressToStatic.
 
 ---
 
@@ -56,13 +56,13 @@ To deploy your static export directly to Netlify:
    - Go to [Netlify User Applications](https://app.netlify.com/user/applications#personal-access-tokens).
    - Scroll down to **Personal access tokens** and click **New access token**.
    - Enter a description and click **Generate token**.
-   - Copy the token into StaticPress settings.
+   - Copy the token into PressToStatic settings.
 
 ---
 
 ## 4. Astro Project Export & CI/CD Builds
 
-When you choose **Astro Project Export**, StaticPress formats your crawled site into a ready-to-build Astro project:
+When you choose **Astro Project Export**, PressToStatic formats your crawled site into a ready-to-build Astro project:
 - `package.json` with dependencies (`astro`)
 - `astro.config.mjs`
 - `src/layouts/BaseLayout.astro`

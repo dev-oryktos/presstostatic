@@ -1,13 +1,13 @@
 <?php
 /**
- * Database schema management for Open Static Press.
+ * Database schema management for PressToStatic.
  *
- * @package OpenStaticPress
+ * @package OpenPressToStatic
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Database;
+namespace OpenPressToStatic\Database;
 
 /**
  * Handles creation and management of custom database tables.

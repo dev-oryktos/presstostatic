@@ -1,13 +1,13 @@
 <?php
 /**
- * Cloudflare Pages & Workers Static Assets Deployer for StaticPress.
+ * Cloudflare Pages & Workers Static Assets Deployer for PressToStatic.
  *
- * @package OpenStaticPress
+ * @package OpenPressToStatic
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Deployers;
+namespace OpenPressToStatic\Deployers;
 
 /**
  * Uploads crawled static files to Cloudflare Pages (*.pages.dev) or
@@ -29,17 +29,17 @@ final class CloudflareDeployer {
 		$mode         = sanitize_text_field( $config['mode'] ?? 'pages' );
 
 		if ( empty( $api_token ) || empty( $account_id ) || empty( $project_name ) ) {
-			return new \WP_Error( 'osp_cf_config_error', __( 'Cloudflare API token, Account ID, and Project/Worker name are required.', 'staticpress' ) );
+			return new \WP_Error( 'osp_cf_config_error', __( 'Cloudflare API token, Account ID, and Project/Worker name are required.', 'presstostatic' ) );
 		}
 
 		$source_dir = rtrim( $source_dir, '/\\' );
 		if ( ! is_dir( $source_dir ) ) {
-			return new \WP_Error( 'osp_cf_dir_error', __( 'Source export directory does not exist. Run Step 2 first.', 'staticpress' ) );
+			return new \WP_Error( 'osp_cf_dir_error', __( 'Source export directory does not exist. Run Step 2 first.', 'presstostatic' ) );
 		}
 
 		$files_data = self::collect_files( $source_dir );
 		if ( empty( $files_data ) ) {
-			return new \WP_Error( 'osp_cf_empty_dir', __( 'No files found in export directory to deploy.', 'staticpress' ) );
+			return new \WP_Error( 'osp_cf_empty_dir', __( 'No files found in export directory to deploy.', 'presstostatic' ) );
 		}
 
 		if ( 'workers' === $mode ) {
@@ -97,7 +97,7 @@ final class CloudflareDeployer {
 	private static function deploy_to_pages( string $account_id, string $project_name, string $api_token, array $files_data ) {
 		$auth_headers = [
 			'Authorization' => 'Bearer ' . $api_token,
-			'User-Agent'    => 'StaticPress-WordPress-Plugin',
+			'User-Agent'    => 'PressToStatic-WordPress-Plugin',
 		];
 
 		// 1. Ensure Pages project exists (create automatically if 404).
@@ -232,7 +232,7 @@ final class CloudflareDeployer {
 	private static function deploy_to_workers( string $account_id, string $worker_name, string $api_token, array $files_data ) {
 		$auth_headers = [
 			'Authorization' => 'Bearer ' . $api_token,
-			'User-Agent'    => 'StaticPress-WordPress-Plugin',
+			'User-Agent'    => 'PressToStatic-WordPress-Plugin',
 		];
 
 		$manifest = [];

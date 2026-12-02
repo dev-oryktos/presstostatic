@@ -1,5 +1,5 @@
-=== StaticPress ===
-Contributors: openstaticpress
+=== PressToStatic ===
+Contributors: openpresstostatic
 Tags: static site generator, static html, astro, cloudflare pages, netlify, github pages, export
 Requires at least: 6.0
 Tested up to: 6.5
@@ -8,11 +8,11 @@ Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-StaticPress is a 100% open-source WordPress static site generator that exports your site to pure static HTML or Astro.
+PressToStatic is a 100% open-source WordPress static site generator that exports your site to pure static HTML or Astro.
 
 == Description ==
 
-StaticPress converts your dynamic WordPress website into blazing-fast static HTML or a modern Astro project. 
+PressToStatic converts your dynamic WordPress website into blazing-fast static HTML or a modern Astro project. 
 
 ### Key Features
 * **Dual Export Formats**: Choose between standard static HTML or an Astro project structure.
@@ -24,7 +24,7 @@ StaticPress converts your dynamic WordPress website into blazing-fast static HTM
 
 == Installation ==
 
-1. Upload the `staticpress` folder to the `/wp-content/plugins/` directory.
+1. Upload the `presstostatic` folder to the `/wp-content/plugins/` directory.
 2. Run `composer install` in the plugin directory to load dependencies.
 3. Activate the plugin through the 'Plugins' menu in WordPress.
 4. Go to **Static Press** in your admin menu to configure export and deployment settings.

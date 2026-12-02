@@ -1,13 +1,13 @@
 <?php
 /**
- * Netlify Deployer for Open Static Press.
+ * Netlify Deployer for PressToStatic.
  *
- * @package OpenStaticPress
+ * @package OpenPressToStatic
  */
 
 declare(strict_types=1);
 
-namespace OpenStaticPress\Deployers;
+namespace OpenPressToStatic\Deployers;
 
 /**
  * Uploads crawled static site zip or directories to Netlify via Netlify Deploys API.
@@ -28,24 +28,24 @@ final class NetlifyDeployer {
 		$site_id = $config['site_id'] ?? '';
 
 		if ( empty( $token ) || empty( $site_id ) ) {
-			return new \WP_Error( 'osp_netlify_config_error', __( 'Netlify Personal Access Token and Site ID are required.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_netlify_config_error', __( 'Netlify Personal Access Token and Site ID are required.', 'presstostatic' ) );
 		}
 
 		$source_dir = rtrim( $source_dir, '/\\' );
 		if ( ! is_dir( $source_dir ) ) {
-			return new \WP_Error( 'osp_netlify_dir_error', __( 'Source directory does not exist.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_netlify_dir_error', __( 'Source directory does not exist.', 'presstostatic' ) );
 		}
 
 		// 1. Create a temporary zip file of the source directory using ZipDeployer logic or ZipArchive
 		$zip_file = wp_tempnam( 'osp_netlify_deploy.zip' );
 		if ( ! $zip_file ) {
-			return new \WP_Error( 'osp_netlify_zip_error', __( 'Failed to create temporary zip file for Netlify deploy.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_netlify_zip_error', __( 'Failed to create temporary zip file for Netlify deploy.', 'presstostatic' ) );
 		}
 
 		$zip = new \ZipArchive();
 		if ( true !== $zip->open( $zip_file, \ZipArchive::CREATE | \ZipArchive::OVERWRITE ) ) {
 			@unlink( $zip_file );
-			return new \WP_Error( 'osp_netlify_zip_error', __( 'Failed to open temporary zip archive.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_netlify_zip_error', __( 'Failed to open temporary zip archive.', 'presstostatic' ) );
 		}
 
 		$files = new \RecursiveIteratorIterator(
@@ -74,14 +74,14 @@ final class NetlifyDeployer {
 
 		if ( 0 === $file_count || ! file_exists( $zip_file ) ) {
 			@unlink( $zip_file );
-			return new \WP_Error( 'osp_netlify_empty_dir', __( 'No files found to deploy to Netlify.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_netlify_empty_dir', __( 'No files found to deploy to Netlify.', 'presstostatic' ) );
 		}
 
 		$zip_content = file_get_contents( $zip_file );
 		@unlink( $zip_file );
 
 		if ( false === $zip_content ) {
-			return new \WP_Error( 'osp_netlify_read_error', __( 'Failed to read deployment zip archive.', 'open-static-press' ) );
+			return new \WP_Error( 'osp_netlify_read_error', __( 'Failed to read deployment zip archive.', 'presstostatic' ) );
 		}
 
 		// 2. Upload zip to Netlify API endpoint: https://api.netlify.com/api/v1/sites/{site_id}/deploys
@@ -94,7 +94,7 @@ final class NetlifyDeployer {
 			'headers' => [
 				'Authorization' => 'Bearer ' . sanitize_text_field( $token ),
 				'Content-Type'  => 'application/zip',
-				'User-Agent'    => 'Open-Static-Press-WordPress-Plugin',
+				'User-Agent'    => 'PressToStatic-WordPress-Plugin',
 			],
 			'body'    => $zip_content,
 			'timeout' => 120,
@@ -108,7 +108,7 @@ final class NetlifyDeployer {
 		$response_body = json_decode( wp_remote_retrieve_body( $response ), true );
 
 		if ( 200 !== $response_code && 201 !== $response_code ) {
-			$error_message = $response_body['message'] ?? $response_body['error'] ?? __( 'Failed to upload deployment to Netlify.', 'open-static-press' );
+			$error_message = $response_body['message'] ?? $response_body['error'] ?? __( 'Failed to upload deployment to Netlify.', 'presstostatic' );
 			return new \WP_Error( 'osp_netlify_api_error', $error_message );
 		}
 
