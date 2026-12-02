@@ -154,8 +154,11 @@ final class RestController {
 
 	public static function export_static( \WP_REST_Request $request ) {
 		try {
-			$export_dir = WP_CONTENT_DIR . '/uploads/open-static-press/export';
-			if ( is_dir( $export_dir ) ) {
+			global $wpdb;
+			$urls_table  = $wpdb->prefix . 'osp_urls';
+			$is_continue = (bool) $request->get_param( 'continue' );
+			$export_dir  = WP_CONTENT_DIR . '/uploads/open-static-press/export';
+			if ( ! $is_continue && is_dir( $export_dir ) ) {
 				$files = new \RecursiveIteratorIterator(
 					new \RecursiveDirectoryIterator( $export_dir, \RecursiveDirectoryIterator::SKIP_DOTS ),
 					\RecursiveIteratorIterator::CHILD_FIRST
@@ -171,7 +174,22 @@ final class RestController {
 				wp_mkdir_p( $export_dir );
 			}
 
-			$processed     = QueueWorker::process_batch( 50 );
+			$processed     = QueueWorker::process_batch( 50, 40 );
+			$remaining     = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$urls_table} WHERE status = 'pending'" );
+			if ( $remaining > 0 ) {
+				return new \WP_REST_Response(
+					[
+						'success' => true,
+						'message' => sprintf( 'Processed %d items (%d remaining in queue)...', $processed, $remaining ),
+						'data'    => [
+							'processed' => $processed,
+							'remaining' => $remaining,
+							'has_more'  => true,
+						],
+					],
+					200
+				);
+			}
 			$export_format = sanitize_text_field( $request->get_param( 'export_format' ) ?: get_option( 'osp_export_format', 'html' ) );
 
 			if ( 'astro' === $export_format ) {

@@ -1,6 +1,6 @@
 <?php
 /**
- * Queue Worker for crawl processing and production static bundle generation.
+ * Queue Worker for large-site crawl processing and static bundle generation.
  *
  * @package OpenStaticPress
  */
@@ -10,7 +10,8 @@ declare(strict_types=1);
 namespace OpenStaticPress\Crawler;
 
 final class QueueWorker {
-	public const ACTION_HOOK = 'osp_process_crawl_queue';
+	public const ACTION_HOOK     = 'osp_process_crawl_queue';
+	public const MAX_ASSET_BYTES = 26214400; // 25 MiB Cloudflare static asset per-file limit
 
 	public static function init(): void {
 		add_action( self::ACTION_HOOK, [ self::class, 'process_url_batch' ], 10, 1 );
@@ -46,28 +47,69 @@ final class QueueWorker {
 			return as_enqueue_async_action( self::ACTION_HOOK, [ 'url' => $url ] );
 		}
 
-		return false;
+		return true;
 	}
 
 	public static function discover_and_queue( string $home_url ): int {
-		$scheduled = self::schedule_url( $home_url, 'page' );
+		$count      = 0;
+		$ssl_verify = apply_filters( 'https_local_ssl_verify', false );
 
-		// Also queue WordPress Site Icon if configured so favicons never 404.
+		if ( false !== self::schedule_url( $home_url, 'page' ) ) {
+			$count++;
+		}
+
+		// Queue WordPress Site Icons if configured.
 		if ( function_exists( 'get_site_icon_url' ) ) {
-			$icon_url = get_site_icon_url( 512 );
-			if ( ! empty( $icon_url ) ) {
-				self::schedule_url( $icon_url, 'asset' );
-			}
-			$ico_32 = get_site_icon_url( 32 );
-			if ( ! empty( $ico_32 ) ) {
-				self::schedule_url( $ico_32, 'asset' );
+			foreach ( [ 512, 192, 180, 32 ] as $size ) {
+				$icon_url = get_site_icon_url( $size );
+				if ( ! empty( $icon_url ) && false !== self::schedule_url( $icon_url, 'asset' ) ) {
+					$count++;
+				}
 			}
 		}
 
-		return false !== $scheduled ? 1 : 0;
+		// Seed queue from WordPress / SEO plugin XML sitemaps so large sites with deep pages are discovered immediately.
+		$base      = rtrim( $home_url, '/' );
+		$home_host = parse_url( $base, PHP_URL_HOST ) ?: '';
+		foreach ( [ '/sitemap.xml', '/wp-sitemap.xml' ] as $sitemap_path ) {
+			$res = wp_remote_get( $base . $sitemap_path, [ 'timeout' => 15, 'sslverify' => $ssl_verify ] );
+			if ( ! is_wp_error( $res ) && 200 === wp_remote_retrieve_response_code( $res ) ) {
+				$xml = wp_remote_retrieve_body( $res );
+				if ( str_contains( $xml, '<urlset' ) || str_contains( $xml, '<sitemapindex' ) ) {
+					$count += self::queue_from_sitemap_xml( $xml, $home_host, $ssl_verify, 0 );
+					break;
+				}
+			}
+		}
+
+		return $count;
 	}
 
-	public static function process_batch( int $limit = 50 ): int {
+	private static function queue_from_sitemap_xml( string $xml, string $home_host, bool $ssl_verify, int $depth ): int {
+		if ( $depth > 2 ) {
+			return 0;
+		}
+		$added = 0;
+		if ( preg_match_all( '/<loc>\s*(https?:\/\/[^<\s]+)\s*<\/loc>/i', $xml, $matches ) ) {
+			foreach ( array_unique( $matches[1] ) as $loc ) {
+				$loc_host = parse_url( $loc, PHP_URL_HOST ) ?: '';
+				if ( '' !== $home_host && 0 !== strcasecmp( $loc_host, $home_host ) ) {
+					continue;
+				}
+				if ( str_ends_with( strtolower( $loc ), '.xml' ) ) {
+					$sub = wp_remote_get( $loc, [ 'timeout' => 15, 'sslverify' => $ssl_verify ] );
+					if ( ! is_wp_error( $sub ) && 200 === wp_remote_retrieve_response_code( $sub ) ) {
+						$added += self::queue_from_sitemap_xml( wp_remote_retrieve_body( $sub ), $home_host, $ssl_verify, $depth + 1 );
+					}
+				} elseif ( false !== self::schedule_url( $loc, 'page' ) ) {
+					$added++;
+				}
+			}
+		}
+		return $added;
+	}
+
+	public static function process_batch( int $limit = 50, int $max_seconds = 45 ): int {
 		global $wpdb;
 		$table = $wpdb->prefix . 'osp_urls';
 
@@ -75,6 +117,7 @@ final class QueueWorker {
 			return 0;
 		}
 
+		$start_time      = microtime( true );
 		$total_processed = 0;
 		$export_dir      = WP_CONTENT_DIR . '/uploads/open-static-press/export';
 		if ( ! is_dir( $export_dir ) ) {
@@ -85,6 +128,10 @@ final class QueueWorker {
 		$ssl_verify = apply_filters( 'https_local_ssl_verify', false );
 
 		while ( true ) {
+			if ( ( microtime( true ) - $start_time ) >= $max_seconds ) {
+				break;
+			}
+
 			$pending_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'pending'" );
 			if ( 0 === $pending_count ) {
 				break;
@@ -102,6 +149,10 @@ final class QueueWorker {
 			$batch_processed = 0;
 
 			foreach ( $rows as $row ) {
+				if ( ( microtime( true ) - $start_time ) >= $max_seconds ) {
+					break 2;
+				}
+
 				$response = wp_remote_get(
 					$row->url,
 					[
@@ -126,10 +177,27 @@ final class QueueWorker {
 					continue;
 				}
 
-				$body         = wp_remote_retrieve_body( $response );
-				$content_hash = hash( 'sha256', $body );
+				$body = wp_remote_retrieve_body( $response );
 
-				$path = parse_url( $row->url, PHP_URL_PATH ) ?: '/';
+				// Skip files exceeding Cloudflare's 25 MiB single-asset cap to prevent deploy rejection.
+				if ( strlen( $body ) > self::MAX_ASSET_BYTES ) {
+					$wpdb->update(
+						$table,
+						[
+							'status'     => 'skipped_too_large',
+							'updated_at' => current_time( 'mysql' ),
+						],
+						[ 'url' => $row->url ],
+						[ '%s', '%s' ],
+						[ '%s' ]
+					);
+					$batch_processed++;
+					$total_processed++;
+					continue;
+				}
+
+				$content_hash = hash( 'sha256', $body );
+				$path         = parse_url( $row->url, PHP_URL_PATH ) ?: '/';
 				if ( '/' === $path || '/' === substr( $path, -1 ) ) {
 					$file_relative = rtrim( $path, '/' ) . '/index.html';
 				} elseif ( '' === pathinfo( $path, PATHINFO_EXTENSION ) ) {
@@ -215,8 +283,10 @@ final class QueueWorker {
 			}
 		}
 
-		// Generate production SEO & edge essentials: sitemap.xml, robots.txt, 404.html, and root /favicon.ico.
-		self::generate_production_files( $export_dir, $home_url, $ssl_verify );
+		$remaining = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'pending'" );
+		if ( 0 === $remaining ) {
+			self::generate_production_files( $export_dir, $home_url, $ssl_verify );
+		}
 
 		return $total_processed;
 	}
@@ -224,7 +294,6 @@ final class QueueWorker {
 	private static function generate_production_files( string $export_dir, string $home_url, bool $ssl_verify ): void {
 		$base = rtrim( $home_url, '/' );
 
-		// 1. Export sitemap.xml (checks /sitemap.xml first for Yoast/RankMath, falls back to /wp-sitemap.xml or generated static sitemap)
 		foreach ( [ '/sitemap.xml', '/wp-sitemap.xml' ] as $sitemap_path ) {
 			$res = wp_remote_get( $base . $sitemap_path, [ 'timeout' => 15, 'sslverify' => $ssl_verify ] );
 			if ( ! is_wp_error( $res ) && 200 === wp_remote_retrieve_response_code( $res ) ) {
@@ -237,14 +306,12 @@ final class QueueWorker {
 			}
 		}
 
-		// 2. Export robots.txt
 		$robots_res = wp_remote_get( $base . '/robots.txt', [ 'timeout' => 15, 'sslverify' => $ssl_verify ] );
 		if ( ! is_wp_error( $robots_res ) && 200 === wp_remote_retrieve_response_code( $robots_res ) ) {
 			$robots = UrlRewriter::rewrite_xml_or_robots( wp_remote_retrieve_body( $robots_res ), $home_url );
 			file_put_contents( $export_dir . '/robots.txt', $robots );
 		}
 
-		// 3. Export custom 404.html from WordPress 404 template
 		$res_404 = wp_remote_get( $base . '/?p=999999999', [ 'timeout' => 15, 'sslverify' => $ssl_verify ] );
 		if ( ! is_wp_error( $res_404 ) ) {
 			$html_404 = wp_remote_retrieve_body( $res_404 );
@@ -253,7 +320,6 @@ final class QueueWorker {
 			}
 		}
 
-		// 4. Copy WordPress Site Icon to root /favicon.ico so browser root requests never 404
 		if ( ! file_exists( $export_dir . '/favicon.ico' ) && function_exists( 'get_site_icon_url' ) ) {
 			$icon_url = get_site_icon_url( 32 ) ?: get_site_icon_url( 512 );
 			if ( ! empty( $icon_url ) ) {
