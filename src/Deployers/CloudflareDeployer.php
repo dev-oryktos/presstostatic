@@ -314,7 +314,7 @@ final class CloudflareDeployer {
 		$metadata  = [
 			'main_module'        => 'worker.js',
 			'compatibility_date' => '2024-11-01',
-			'assets'      => [ 'jwt' => $jwt ],
+			'assets'      => [ 'jwt' => $jwt, 'config' => [ 'not_found_handling' => '404-page', 'html_handling' => 'auto-trailing-slash' ] ],
 			'bindings'    => [
 				[ 'type' => 'assets', 'name' => 'ASSETS' ],
 			],

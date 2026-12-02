@@ -355,6 +355,8 @@ final class RestController {
 					'auto_deploy_on_save' => (bool) get_option( 'osp_auto_deploy_on_save', false ),
 					'auto_update'         => (bool) get_option( 'osp_auto_update', false ),
 					'last_deploy_url'     => get_option( 'osp_last_deploy_url', '' ),
+					'production_url'      => get_option( 'osp_production_url', '' ),
+					'production_url'      => get_option( 'osp_production_url', '' ),
 				],
 			],
 			200
@@ -408,6 +410,12 @@ final class RestController {
 		}
 		if ( ! empty( $params['netlify_token'] ) ) {
 			update_option( 'osp_netlify_token', sanitize_text_field( $params['netlify_token'] ) );
+		}
+		if ( isset( $params['production_url'] ) ) {
+			update_option( 'osp_production_url', esc_url_raw( rtrim( trim( $params['production_url'] ), '/' ) ) );
+		}
+		if ( isset( $params['production_url'] ) ) {
+			update_option( 'osp_production_url', esc_url_raw( rtrim( trim( $params['production_url'] ), '/' ) ) );
 		}
 		if ( isset( $params['form_webhook_url'] ) ) {
 			update_option( 'osp_form_webhook_url', esc_url_raw( $params['form_webhook_url'] ) );

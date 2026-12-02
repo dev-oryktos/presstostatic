@@ -1,6 +1,6 @@
 <?php
 /**
- * URL Rewriter and WordPress head bloat stripper.
+ * URL Rewriter, Production SEO Canonicalizer & WordPress Head Cleaner.
  *
  * @package OpenStaticPress
  */
@@ -12,12 +12,20 @@ namespace OpenStaticPress\Crawler;
 final class UrlRewriter {
 
 	public static function process( string $html, string $site_url, string $target_url = '' ): string {
-		if ( trim( $html ) === '' ) {
+		if ( '' === trim( $html ) ) {
 			return '';
+		}
+
+		if ( '' === $target_url ) {
+			$target_url = (string) get_option( 'osp_production_url', '' );
+			if ( '' === $target_url ) {
+				$target_url = (string) get_option( 'osp_last_deploy_url', '' );
+			}
 		}
 
 		$html = self::strip_wp_head_bloat( $html );
 		$html = self::rewrite_urls( $html, $site_url, $target_url );
+		$html = self::ensure_production_seo( $html, $target_url );
 
 		return $html;
 	}
@@ -58,16 +66,13 @@ final class UrlRewriter {
 		}
 		$hosts_pattern = implode( '|', array_unique( $hosts_to_match ) );
 
-		// 1. Rewrite internal URLs to root-relative paths.
+		// 1. Rewrite internal URLs to root-relative paths first (keeps assets/links portable across preview & prod domains).
 		$url_regex = '/(?:https?:)?\/\/(?:' . $hosts_pattern . ')(?::\d+)?(\/[^"\'\s<>]*)?/i';
 		$rewritten = preg_replace_callback(
 			$url_regex,
-			static function ( array $matches ) use ( $target_url ): string {
+			static function ( array $matches ): string {
 				$path = $matches[1] ?? '/';
-				if ( '' === $path ) {
-					$path = '/';
-				}
-				return '' !== $target_url ? $target_url . $path : $path;
+				return '' === $path ? '/' : $path;
 			},
 			$html
 		);
@@ -75,8 +80,25 @@ final class UrlRewriter {
 			$html = $rewritten;
 		}
 
+		// Also handle JSON-escaped local URLs inside inline JSON-LD schema (e.g. http:\/\/localhost:10003\/...)
+		if ( '' !== $target_url ) {
+			$escaped_target = str_replace( '/', '\/', $target_url );
+			$escaped_regex  = '/https?:\\\/\\\/(?:' . $hosts_pattern . ')(?::\d+)?(\\\/[^"\'\s<>]*)?/i';
+			$escaped_res    = preg_replace_callback(
+				$escaped_regex,
+				static function ( array $matches ) use ( $escaped_target ): string {
+					$path = $matches[1] ?? '\/';
+					return $escaped_target . $path;
+				},
+				$html
+			);
+			if ( null !== $escaped_res ) {
+				$html = $escaped_res;
+			}
+		}
+
 		// 2. Strip ?ver=... query strings on static asset URLs inside href/src attributes safely.
-		$attr_regex = '/\b(href|src)=(["\'])([^"\']+\.(?:css|js|png|jpg|jpeg|webp|svg|woff|woff2|ttf|eot))\?[^"\']*\2/i';
+		$attr_regex = '/\b(href|src)=(["\'])([^"\']+\.(?:css|js|png|jpg|jpeg|webp|svg|ico|woff|woff2|ttf|eot))\?[^"\']*\2/i';
 		$cleaned    = preg_replace_callback(
 			$attr_regex,
 			static function ( array $matches ): string {
@@ -89,5 +111,69 @@ final class UrlRewriter {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Ensure canonical links, Open Graph URLs/Images, and Twitter Images use the full https:// production domain.
+	 */
+	public static function ensure_production_seo( string $html, string $target_url ): string {
+		$target_url = rtrim( trim( $target_url ), '/' );
+		if ( '' === $target_url ) {
+			return $html;
+		}
+
+		// Convert root-relative canonical href="/..." to https://domain/...
+		$html = (string) preg_replace_callback(
+			'/<link\b([^>]*\brel=["\']canonical["\'][^>]*)>/i',
+			static function ( array $m ) use ( $target_url ): string {
+				return '<link' . preg_replace( '/\bhref=(["\'])(\/[^"\']*)\1/i', 'href=$1' . $target_url . '$2$1', $m[1] ) . '>';
+			},
+			$html
+		);
+
+		// Convert root-relative og:url, og:image, twitter:image content="/..." to https://domain/...
+		$html = (string) preg_replace_callback(
+			'/<meta\b([^>]*\b(?:property|name)=["\'](?:og:url|og:image|og:image:url|og:image:secure_url|twitter:image|twitter:image:src)["\'][^>]*)>/i',
+			static function ( array $m ) use ( $target_url ): string {
+				return '<meta' . preg_replace( '/\bcontent=(["\'])(\/[^"\']*)\1/i', 'content=$1' . $target_url . '$2$1', $m[1] ) . '>';
+			},
+			$html
+		);
+
+		return $html;
+	}
+
+	/**
+	 * Rewrite XML sitemap or robots.txt URLs to the production domain.
+	 */
+	public static function rewrite_xml_or_robots( string $content, string $site_url, string $target_url = '' ): string {
+		if ( '' === $target_url ) {
+			$target_url = (string) get_option( 'osp_production_url', '' );
+			if ( '' === $target_url ) {
+				$target_url = (string) get_option( 'osp_last_deploy_url', '' );
+			}
+		}
+		$target_url = rtrim( trim( $target_url ), '/' );
+		if ( '' === $target_url ) {
+			return $content;
+		}
+
+		$parsed_site    = parse_url( rtrim( $site_url, '/' ) );
+		$site_host      = $parsed_site['host'] ?? '';
+		$hosts_to_match = [ 'localhost', '127\.0\.0\.1' ];
+		if ( '' !== $site_host ) {
+			$hosts_to_match[] = preg_quote( $site_host, '/' );
+		}
+		$hosts_pattern = implode( '|', array_unique( $hosts_to_match ) );
+
+		$url_regex = '/https?:\/\/(?:' . $hosts_pattern . ')(?::\d+)?(\/[^\s<>"]*)?/i';
+		return (string) preg_replace_callback(
+			$url_regex,
+			static function ( array $matches ) use ( $target_url ): string {
+				$path = $matches[1] ?? '/';
+				return $target_url . ( '' === $path ? '/' : $path );
+			},
+			$content
+		);
 	}
 }

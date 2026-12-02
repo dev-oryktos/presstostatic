@@ -29,6 +29,8 @@
       cf_project: '',
       cf_token: '',
       has_token: false,
+      production_url: '',
+      production_url: '',
       form_webhook_url: '',
       auto_update: false
     }
@@ -78,6 +80,8 @@
         state.settings.deployer_type = cfg.deployer_type || 'cloudflare_workers';
         state.settings.cf_account_id = cfg.cf_account_id || '';
         state.settings.cf_project = cfg.cf_project || '';
+        state.settings.production_url = cfg.production_url || '';
+        state.settings.production_url = cfg.production_url || '';
         state.settings.form_webhook_url = cfg.form_webhook_url || '';
         state.settings.auto_update = Boolean(cfg.auto_update);
         state.settings.has_token = Boolean(cfg.has_cf_token);
@@ -174,6 +178,8 @@
       deployer_type: state.settings.deployer_type,
       cf_account_id: state.settings.cf_account_id.trim(),
       cf_project: state.settings.cf_project.trim(),
+      production_url: state.settings.production_url.trim(),
+      production_url: state.settings.production_url.trim(),
       form_webhook_url: state.settings.form_webhook_url.trim(),
       auto_update: state.settings.auto_update
     };
@@ -410,6 +416,14 @@
               <input type="password" id="pts-token" value="${esc(state.settings.cf_token)}" placeholder="${state.settings.has_token ? '•••••••••••••••••••••••••••••••• (Token stored securely)' : 'Paste your Cloudflare API token here'}" />
             </div>
             <div class="pts-field full">
+              <label>Production Public Domain <span style="font-weight:400;color:var(--pts-muted);">(Optional — used for canonical SEO tags, Open Graph images & sitemap.xml; defaults to your live Cloudflare URL)</span></label>
+              <input type="url" id="pts-prod-url" value="${esc(state.settings.production_url)}" placeholder="https://www.yourdomain.com" />
+            </div>
+            <div class="pts-field full">
+              <label>Production Public Domain <span style="font-weight:400;color:var(--pts-muted);">(Optional — used for canonical SEO tags, Open Graph images & sitemap.xml; defaults to your live Cloudflare URL)</span></label>
+              <input type="url" id="pts-prod-url" value="${esc(state.settings.production_url)}" placeholder="https://www.yourdomain.com" />
+            </div>
+            <div class="pts-field full">
               <label>Static Form Webhook URL <span style="font-weight:400;color:var(--pts-muted);">(Optional — Formspree, Basin, or custom endpoint)</span></label>
               <input type="url" id="pts-webhook" value="${esc(state.settings.form_webhook_url)}" placeholder="https://formspree.io/f/..." />
             </div>
@@ -478,6 +492,8 @@
       document.getElementById('pts-account').addEventListener('input', e => state.settings.cf_account_id = e.target.value);
       document.getElementById('pts-project').addEventListener('input', e => state.settings.cf_project = e.target.value);
       document.getElementById('pts-token').addEventListener('input', e => state.settings.cf_token = e.target.value);
+      document.getElementById('pts-prod-url').addEventListener('input', e => state.settings.production_url = e.target.value);
+      document.getElementById('pts-prod-url').addEventListener('input', e => state.settings.production_url = e.target.value);
       document.getElementById('pts-webhook').addEventListener('input', e => state.settings.form_webhook_url = e.target.value);
       document.getElementById('pts-autoupdate').addEventListener('change', e => state.settings.auto_update = e.target.checked);
       form.addEventListener('submit', saveSettings);
