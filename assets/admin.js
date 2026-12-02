@@ -23,13 +23,13 @@
       last_deploy_url: ''
     },
     settings: {
-      export_format: 'static_html',
+      export_format: 'html',
       deployer_type: 'cloudflare_workers',
       cf_account_id: '',
       cf_project: '',
       cf_token: '',
       has_token: false,
-      form_webhook: '',
+      form_webhook_url: '',
       auto_update: false
     }
   };
@@ -50,28 +50,37 @@
     };
     if (body) opts.body = JSON.stringify(body);
     const res = await fetch(`${restUrl}${path}`, opts);
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.message || `Request failed (${res.status})`);
+    const json = await res.json();
+    if (!res.ok || json.success === false) {
+      throw new Error(json.message || `Request failed (${res.status})`);
     }
-    return data;
+    return json;
   }
 
   async function loadInitial() {
     try {
-      const [st, cfg] = await Promise.all([
+      const [stRes, cfgRes] = await Promise.all([
         api('/status').catch(() => null),
         api('/settings').catch(() => null)
       ]);
-      if (st) Object.assign(state.status, st);
+      const st = stRes && stRes.data ? stRes.data : stRes;
+      const cfg = cfgRes && cfgRes.data ? cfgRes.data : cfgRes;
+
+      if (st) {
+        state.status.total_urls = Number(st.total_urls || 0);
+        state.status.crawled_urls = Number(st.crawled_urls || 0);
+        state.status.pending_jobs = Number(st.pending_jobs || 0);
+        if (st.last_deploy_url) state.status.last_deploy_url = st.last_deploy_url;
+        if (st.version) state.updateInfo.current_version = st.version;
+      }
       if (cfg) {
-        state.settings.export_format = cfg.export_format || 'static_html';
+        state.settings.export_format = cfg.export_format === 'astro' ? 'astro' : 'html';
         state.settings.deployer_type = cfg.deployer_type || 'cloudflare_workers';
         state.settings.cf_account_id = cfg.cf_account_id || '';
         state.settings.cf_project = cfg.cf_project || '';
-        state.settings.form_webhook = cfg.form_webhook || '';
+        state.settings.form_webhook_url = cfg.form_webhook_url || '';
         state.settings.auto_update = Boolean(cfg.auto_update);
-        state.settings.has_token = Boolean(cfg.cf_account_id);
+        state.settings.has_token = Boolean(cfg.has_cf_token);
         if (cfg.last_deploy_url) state.status.last_deploy_url = cfg.last_deploy_url;
       }
     } catch (e) {}
@@ -85,19 +94,20 @@
     render();
     try {
       const res = await api('/check-update', 'POST');
-      Object.assign(state.updateInfo, res);
-      if (res.has_update) {
+      const info = res.data || res;
+      Object.assign(state.updateInfo, info);
+      if (info.has_update) {
         state.notice = {
           type: 'success',
-          text: `PressToStatic v${res.latest_version} is available! Update directly from Plugins → Installed Plugins or enable Auto-Updates.`
+          text: `PressToStatic v${info.latest_version} is available! Update directly from Plugins → Installed Plugins or enable Auto-Updates.`
         };
-        addLog(`New release found: v${res.latest_version} (current: v${res.current_version}).`);
+        addLog(`New release found: v${info.latest_version} (current: v${info.current_version}).`);
       } else {
         state.notice = {
           type: 'success',
-          text: `You are running the latest version (v${res.current_version}).`
+          text: `You are running the latest version (v${info.current_version}).`
         };
-        addLog(`Plugin is up to date (v${res.current_version}).`);
+        addLog(`Plugin is up to date (v${info.current_version}).`);
       }
     } catch (err) {
       state.notice = { type: 'error', text: err.message };
@@ -113,20 +123,18 @@
     try {
       if (stepNum === 1) {
         addLog('Step 1/3: Discovering & queuing WordPress URLs...');
-        const res = await api('/discover', 'POST');
-        if (res.total_urls !== undefined) state.status.total_urls = res.total_urls;
-        addLog(`Discovered ${state.status.total_urls} URLs.`);
+        const res = await api('/crawl', 'POST');
+        const discovered = res.data && res.data.discovered !== undefined ? res.data.discovered : 0;
+        addLog(res.message || `Discovered ${discovered} URLs.`);
       } else if (stepNum === 2) {
-        addLog(`Step 2/3: Building static bundle (${state.settings.export_format})...`);
-        const res = await api('/export', 'POST');
-        if (res.crawled_urls !== undefined) state.status.crawled_urls = res.crawled_urls;
-        state.status.pending_jobs = 0;
-        addLog('Static export & asset build completed.');
+        addLog(`Step 2/3: Building static bundle (${state.settings.export_format === 'astro' ? 'Astro' : 'Static HTML'})...`);
+        const res = await api('/export', 'POST', { export_format: state.settings.export_format });
+        addLog(res.message || 'Static export & asset build completed.');
       } else if (stepNum === 3) {
         addLog(`Step 3/3: Deploying to ${state.settings.deployer_type}...`);
-        const res = await api('/deploy', 'POST');
-        if (res.url) state.status.last_deploy_url = res.url;
-        addLog(`Deployment live at ${state.status.last_deploy_url || 'edge target'}`);
+        const res = await api('/deploy', 'POST', { deployer: state.settings.deployer_type });
+        if (res.live_url) state.status.last_deploy_url = res.live_url;
+        addLog(res.message || `Deployment live at ${state.status.last_deploy_url || 'edge target'}`);
       }
       state.stepStatus[stepNum] = 'done';
       await loadInitial();
@@ -166,7 +174,7 @@
       deployer_type: state.settings.deployer_type,
       cf_account_id: state.settings.cf_account_id.trim(),
       cf_project: state.settings.cf_project.trim(),
-      form_webhook: state.settings.form_webhook.trim(),
+      form_webhook_url: state.settings.form_webhook_url.trim(),
       auto_update: state.settings.auto_update
     };
     if (state.settings.cf_token.trim()) {
@@ -177,6 +185,7 @@
       state.settings.has_token = true;
     }
     state.settings.cf_token = '';
+    await loadInitial();
     addLog(`Saved settings (Target: ${payload.deployer_type}, Format: ${payload.export_format}, Auto-Updates: ${state.settings.auto_update ? 'Enabled' : 'Disabled'}).`);
   }
 
@@ -238,7 +247,7 @@
 
   function render() {
     const liveUrl = state.status.last_deploy_url;
-    const isConfigured = Boolean(state.settings.cf_account_id && state.settings.cf_project);
+    const isConfigured = Boolean(state.settings.cf_account_id && state.settings.cf_project && state.settings.has_token);
     const targetLabel = state.settings.deployer_type === 'cloudflare_workers'
       ? 'Cloudflare Workers (*.workers.dev)'
       : state.settings.deployer_type === 'cloudflare'
@@ -288,7 +297,7 @@
             <h2>One-Click Static Publish</h2>
             <p>${isConfigured
               ? `Ready to crawl WordPress, build ${state.settings.export_format === 'astro' ? 'Astro files' : 'Static HTML'}, and deploy to <strong>${esc(state.settings.cf_project)}</strong>.`
-              : 'Configure your Cloudflare Account ID & Project Name in Tab 2 first, or click below once saved.'}</p>
+              : 'Enter your Cloudflare Account ID, Project Name, and API Token in Tab 2 first.'}</p>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             ${!isConfigured ? `<button type="button" class="pts-btn" data-tab="settings">Configure Target →</button>` : ''}
@@ -354,11 +363,11 @@
 
           <h3 style="margin-top:0;font-size:14px;">Step 1: Choose Deployment Preset</h3>
           <div class="pts-presets">
-            <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare_workers' ? 'selected' : ''}" data-preset="cloudflare_workers" data-format="static_html">
+            <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare_workers' ? 'selected' : ''}" data-preset="cloudflare_workers" data-format="html">
               <h4>Cloudflare Workers ✓</h4>
               <span>Publishes compiled Static HTML to <strong>*.workers.dev</strong> (Recommended)</span>
             </button>
-            <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare' && state.settings.export_format === 'static_html' ? 'selected' : ''}" data-preset="cloudflare" data-format="static_html">
+            <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare' && state.settings.export_format === 'html' ? 'selected' : ''}" data-preset="cloudflare" data-format="html">
               <h4>Cloudflare Pages (HTML)</h4>
               <span>Publishes compiled Static HTML directly to <strong>*.pages.dev</strong></span>
             </button>
@@ -381,7 +390,7 @@
             <div class="pts-field">
               <label>Build Output Format</label>
               <select id="pts-format">
-                <option value="static_html" ${state.settings.export_format !== 'astro' ? 'selected' : ''}>Static HTML (Ready to serve immediately)</option>
+                <option value="html" ${state.settings.export_format !== 'astro' ? 'selected' : ''}>Static HTML (Ready to serve immediately)</option>
                 <option value="astro" ${state.settings.export_format === 'astro' ? 'selected' : ''}>Astro Project Export (Source code)</option>
               </select>
               <span style="font-size:11px;color:var(--pts-muted);">Use Static HTML for direct Workers/Pages hosting.</span>
@@ -397,12 +406,12 @@
               <span style="font-size:11px;color:var(--pts-muted);">Becomes <strong><name>.your-subdomain.workers.dev</strong>.</span>
             </div>
             <div class="pts-field full">
-              <label>Cloudflare API Token ${state.settings.has_token ? '<span style="color:#059669;font-weight:600;">(Saved ✓ — leave blank to keep current token)</span>' : '<span style="font-weight:400;color:var(--pts-muted);">(Required — needs Workers Scripts: Edit permission)</span>'}</label>
-              <input type="password" id="pts-token" value="${esc(state.settings.cf_token)}" placeholder="${state.settings.has_token ? '•••••••••••••••••••••••••••••••• (Token stored securely)' : 'Paste your cfut_... API token here'}" />
+              <label>Cloudflare API Token ${state.settings.has_token ? '<span style="color:#059669;font-weight:600;">(Saved ✓ — leave blank to keep current token)</span>' : '<span style="color:#dc2626;font-weight:600;">(Required — paste your Cloudflare API token below)</span>'}</label>
+              <input type="password" id="pts-token" value="${esc(state.settings.cf_token)}" placeholder="${state.settings.has_token ? '•••••••••••••••••••••••••••••••• (Token stored securely)' : 'Paste your Cloudflare API token here'}" />
             </div>
             <div class="pts-field full">
               <label>Static Form Webhook URL <span style="font-weight:400;color:var(--pts-muted);">(Optional — Formspree, Basin, or custom endpoint)</span></label>
-              <input type="url" id="pts-webhook" value="${esc(state.settings.form_webhook)}" placeholder="https://formspree.io/f/..." />
+              <input type="url" id="pts-webhook" value="${esc(state.settings.form_webhook_url)}" placeholder="https://formspree.io/f/..." />
             </div>
           </div>
 
@@ -469,7 +478,7 @@
       document.getElementById('pts-account').addEventListener('input', e => state.settings.cf_account_id = e.target.value);
       document.getElementById('pts-project').addEventListener('input', e => state.settings.cf_project = e.target.value);
       document.getElementById('pts-token').addEventListener('input', e => state.settings.cf_token = e.target.value);
-      document.getElementById('pts-webhook').addEventListener('input', e => state.settings.form_webhook = e.target.value);
+      document.getElementById('pts-webhook').addEventListener('input', e => state.settings.form_webhook_url = e.target.value);
       document.getElementById('pts-autoupdate').addEventListener('change', e => state.settings.auto_update = e.target.checked);
       form.addEventListener('submit', saveSettings);
     }
