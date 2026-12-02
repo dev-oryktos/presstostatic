@@ -28,6 +28,7 @@
       cf_account_id: '',
       cf_project: '',
       cf_token: '',
+      has_token: false,
       form_webhook: '',
       auto_update: false
     }
@@ -70,6 +71,7 @@
         state.settings.cf_project = cfg.cf_project || '';
         state.settings.form_webhook = cfg.form_webhook || '';
         state.settings.auto_update = Boolean(cfg.auto_update);
+        state.settings.has_token = Boolean(cfg.cf_account_id);
         if (cfg.last_deploy_url) state.status.last_deploy_url = cfg.last_deploy_url;
       }
     } catch (e) {}
@@ -158,27 +160,60 @@
     }
   }
 
+  async function persistSettings() {
+    const payload = {
+      export_format: state.settings.export_format,
+      deployer_type: state.settings.deployer_type,
+      cf_account_id: state.settings.cf_account_id.trim(),
+      cf_project: state.settings.cf_project.trim(),
+      form_webhook: state.settings.form_webhook.trim(),
+      auto_update: state.settings.auto_update
+    };
+    if (state.settings.cf_token.trim()) {
+      payload.cf_token = state.settings.cf_token.trim();
+    }
+    await api('/settings', 'POST', payload);
+    if (state.settings.cf_token.trim()) {
+      state.settings.has_token = true;
+    }
+    state.settings.cf_token = '';
+    addLog(`Saved settings (Target: ${payload.deployer_type}, Format: ${payload.export_format}, Auto-Updates: ${state.settings.auto_update ? 'Enabled' : 'Disabled'}).`);
+  }
+
   async function saveSettings(e) {
     e.preventDefault();
+    if (state.busy) return;
     state.busy = true;
     state.notice = null;
     render();
     try {
-      const payload = {
-        export_format: state.settings.export_format,
-        deployer_type: state.settings.deployer_type,
-        cf_account_id: state.settings.cf_account_id,
-        cf_project: state.settings.cf_project,
-        form_webhook: state.settings.form_webhook,
-        auto_update: state.settings.auto_update
+      await persistSettings();
+      state.notice = { type: 'success', text: 'Settings saved! Click "Publish Site Now" whenever you are ready to deploy.' };
+    } catch (err) {
+      state.notice = { type: 'error', text: err.message };
+    } finally {
+      state.busy = false;
+      render();
+    }
+  }
+
+  async function saveAndPublish() {
+    if (state.busy) return;
+    state.busy = true;
+    state.notice = null;
+    state.stepStatus = { 1: 'idle', 2: 'idle', 3: 'idle' };
+    render();
+    try {
+      await persistSettings();
+      state.tab = 'publish';
+      render();
+      await runStep(1);
+      await runStep(2);
+      await runStep(3);
+      state.notice = {
+        type: 'success',
+        text: `Settings saved and site published live to ${state.status.last_deploy_url || 'Cloudflare'}!`
       };
-      if (state.settings.cf_token.trim()) {
-        payload.cf_token = state.settings.cf_token.trim();
-      }
-      await api('/settings', 'POST', payload);
-      state.settings.cf_token = '';
-      state.notice = { type: 'success', text: 'Deployment & auto-update settings saved.' };
-      addLog(`Saved settings (Auto-Updates: ${state.settings.auto_update ? 'Enabled' : 'Disabled'}).`);
     } catch (err) {
       state.notice = { type: 'error', text: err.message };
     } finally {
@@ -203,6 +238,7 @@
 
   function render() {
     const liveUrl = state.status.last_deploy_url;
+    const isConfigured = Boolean(state.settings.cf_account_id && state.settings.cf_project);
     const targetLabel = state.settings.deployer_type === 'cloudflare_workers'
       ? 'Cloudflare Workers (*.workers.dev)'
       : state.settings.deployer_type === 'cloudflare'
@@ -215,7 +251,7 @@
           <div class="pts-logo-badge">P2S</div>
           <div class="pts-title-group">
             <h1>PressToStatic <span style="font-size:12px;font-weight:600;color:var(--pts-muted);margin-left:6px;">v${esc(state.updateInfo.current_version)}</span></h1>
-            <p>Target: <strong>${esc(targetLabel)}</strong> • Format: <strong>${state.settings.export_format === 'astro' ? 'Astro Project' : 'Static HTML'}</strong></p>
+            <p>Active Target: <strong>${esc(targetLabel)}</strong> • Output: <strong>${state.settings.export_format === 'astro' ? 'Astro Project' : 'Static HTML'}</strong></p>
           </div>
         </div>
         <div class="pts-header-actions">
@@ -242,19 +278,24 @@
       ` : ''}
 
       <div class="pts-tabs">
-        <button class="pts-tab ${state.tab === 'publish' ? 'active' : ''}" data-tab="publish">Publish & Pipeline</button>
-        <button class="pts-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">Target, Credentials & Updates</button>
+        <button class="pts-tab ${state.tab === 'publish' ? 'active' : ''}" data-tab="publish">1. Publish & Pipeline</button>
+        <button class="pts-tab ${state.tab === 'settings' ? 'active' : ''}" data-tab="settings">2. Target, Credentials & Updates</button>
       </div>
 
       ${state.tab === 'publish' ? `
         <div class="pts-card pts-hero">
           <div>
             <h2>One-Click Static Publish</h2>
-            <p>Crawls your WordPress pages, compiles clean HTML/CSS/JS assets, and deploys directly to your configured edge host.</p>
+            <p>${isConfigured
+              ? `Ready to crawl WordPress, build ${state.settings.export_format === 'astro' ? 'Astro files' : 'Static HTML'}, and deploy to <strong>${esc(state.settings.cf_project)}</strong>.`
+              : 'Configure your Cloudflare Account ID & Project Name in Tab 2 first, or click below once saved.'}</p>
           </div>
-          <button id="pts-publish-all" class="pts-btn pts-btn-primary" ${state.busy ? 'disabled' : ''}>
-            ${state.busy ? 'Publishing...' : '🚀 Publish Site Now'}
-          </button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            ${!isConfigured ? `<button type="button" class="pts-btn" data-tab="settings">Configure Target →</button>` : ''}
+            <button id="pts-publish-all" class="pts-btn pts-btn-primary" ${state.busy ? 'disabled' : ''}>
+              ${state.busy ? 'Publishing...' : '🚀 Publish Site Now'}
+            </button>
+          </div>
         </div>
 
         <div class="pts-card">
@@ -281,22 +322,22 @@
             <div class="pts-step ${state.stepStatus[1]}">
               <div class="pts-step-num">Stage 1</div>
               <div class="pts-step-title">Discover & Queue</div>
-              <div class="pts-step-desc">Scans posts, pages, and custom post types.</div>
+              <div class="pts-step-desc">Scans all public posts, pages, and custom post types.</div>
             </div>
             <div class="pts-step ${state.stepStatus[2]}">
               <div class="pts-step-num">Stage 2</div>
               <div class="pts-step-title">Compile Static Assets</div>
-              <div class="pts-step-desc">Generates HTML & rewrites asset URLs.</div>
+              <div class="pts-step-desc">Renders clean HTML & rewrites local asset URLs.</div>
             </div>
             <div class="pts-step ${state.stepStatus[3]}">
               <div class="pts-step-num">Stage 3</div>
               <div class="pts-step-title">Edge Deployment</div>
-              <div class="pts-step-desc">Uploads manifest & assets to Cloudflare.</div>
+              <div class="pts-step-desc">Uploads manifest & files to your live domain.</div>
             </div>
           </div>
 
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <span style="font-size:12px;color:var(--pts-muted);font-weight:600;">Manual Stage Controls:</span>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding-top:8px;border-top:1px solid var(--pts-border);">
+            <span style="font-size:12px;color:var(--pts-muted);font-weight:600;">Run Single Stage (Advanced):</span>
             <button class="pts-btn" data-step="1" ${state.busy ? 'disabled' : ''}>1. Discover URLs</button>
             <button class="pts-btn" data-step="2" ${state.busy ? 'disabled' : ''}>2. Build Static Files</button>
             <button class="pts-btn" data-step="3" ${state.busy ? 'disabled' : ''}>3. Deploy Only</button>
@@ -306,23 +347,28 @@
         </div>
       ` : `
         <form id="pts-settings-form" class="pts-card">
-          <h3 style="margin-top:0;">1. Choose Deployment Preset</h3>
+          <div style="margin-bottom:20px;padding-bottom:14px;border-bottom:1px solid var(--pts-border);">
+            <h2 style="margin:0 0 4px;font-size:17px;">Configure Hosting Target & Plugin Updates</h2>
+            <p style="margin:0;font-size:13px;color:var(--pts-muted);">Choose a hosting preset below—PressToStatic automatically pairs the compatible build format so your live URL never serves a 404.</p>
+          </div>
+
+          <h3 style="margin-top:0;font-size:14px;">Step 1: Choose Deployment Preset</h3>
           <div class="pts-presets">
             <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare_workers' ? 'selected' : ''}" data-preset="cloudflare_workers" data-format="static_html">
-              <h4>Cloudflare Workers</h4>
-              <span>Deploys compiled Static HTML to *.workers.dev</span>
+              <h4>Cloudflare Workers ✓</h4>
+              <span>Publishes compiled Static HTML to <strong>*.workers.dev</strong> (Recommended)</span>
             </button>
             <button type="button" class="pts-preset-card ${state.settings.deployer_type === 'cloudflare' && state.settings.export_format === 'static_html' ? 'selected' : ''}" data-preset="cloudflare" data-format="static_html">
               <h4>Cloudflare Pages (HTML)</h4>
-              <span>Deploys Static HTML directly to *.pages.dev</span>
+              <span>Publishes compiled Static HTML directly to <strong>*.pages.dev</strong></span>
             </button>
             <button type="button" class="pts-preset-card ${state.settings.export_format === 'astro' ? 'selected' : ''}" data-preset="cloudflare" data-format="astro">
               <h4>Astro Project Export</h4>
-              <span>Generates Astro components & source archive</span>
+              <span>Generates Astro source components & ZIP bundle for Git/CI</span>
             </button>
           </div>
 
-          <h3>2. Connection & Project Details</h3>
+          <h3 style="font-size:14px;">Step 2: Cloudflare Credentials & Project</h3>
           <div class="pts-form-grid">
             <div class="pts-field">
               <label>Deployer Target</label>
@@ -330,40 +376,51 @@
                 <option value="cloudflare_workers" ${state.settings.deployer_type === 'cloudflare_workers' ? 'selected' : ''}>Cloudflare Workers (*.workers.dev)</option>
                 <option value="cloudflare" ${state.settings.deployer_type === 'cloudflare' ? 'selected' : ''}>Cloudflare Pages (*.pages.dev)</option>
               </select>
+              <span style="font-size:11px;color:var(--pts-muted);">Where your static site files will be hosted.</span>
             </div>
             <div class="pts-field">
-              <label>Export Format</label>
+              <label>Build Output Format</label>
               <select id="pts-format">
-                <option value="static_html" ${state.settings.export_format !== 'astro' ? 'selected' : ''}>Static HTML (Recommended)</option>
-                <option value="astro" ${state.settings.export_format === 'astro' ? 'selected' : ''}>Astro Project Export</option>
+                <option value="static_html" ${state.settings.export_format !== 'astro' ? 'selected' : ''}>Static HTML (Ready to serve immediately)</option>
+                <option value="astro" ${state.settings.export_format === 'astro' ? 'selected' : ''}>Astro Project Export (Source code)</option>
               </select>
+              <span style="font-size:11px;color:var(--pts-muted);">Use Static HTML for direct Workers/Pages hosting.</span>
             </div>
             <div class="pts-field">
               <label>Cloudflare Account ID</label>
               <input type="text" id="pts-account" value="${esc(state.settings.cf_account_id)}" placeholder="e.g. 8df81e4f7dd039500a92325c81efa2f6" />
+              <span style="font-size:11px;color:var(--pts-muted);">Found on the right sidebar of Cloudflare Workers & Pages.</span>
             </div>
             <div class="pts-field">
               <label>Worker / Project Name</label>
               <input type="text" id="pts-project" value="${esc(state.settings.cf_project)}" placeholder="e.g. test-site" />
+              <span style="font-size:11px;color:var(--pts-muted);">Becomes <strong><name>.your-subdomain.workers.dev</strong>.</span>
             </div>
             <div class="pts-field full">
-              <label>Cloudflare API Token <span style="font-weight:400;color:var(--pts-muted);">(Leave blank to keep existing saved token)</span></label>
-              <input type="password" id="pts-token" value="${esc(state.settings.cf_token)}" placeholder="••••••••••••••••••••••••••••••••" />
+              <label>Cloudflare API Token ${state.settings.has_token ? '<span style="color:#059669;font-weight:600;">(Saved ✓ — leave blank to keep current token)</span>' : '<span style="font-weight:400;color:var(--pts-muted);">(Required — needs Workers Scripts: Edit permission)</span>'}</label>
+              <input type="password" id="pts-token" value="${esc(state.settings.cf_token)}" placeholder="${state.settings.has_token ? '•••••••••••••••••••••••••••••••• (Token stored securely)' : 'Paste your cfut_... API token here'}" />
             </div>
             <div class="pts-field full">
-              <label>Static Form Webhook URL <span style="font-weight:400;color:var(--pts-muted);">(Optional)</span></label>
+              <label>Static Form Webhook URL <span style="font-weight:400;color:var(--pts-muted);">(Optional — Formspree, Basin, or custom endpoint)</span></label>
               <input type="url" id="pts-webhook" value="${esc(state.settings.form_webhook)}" placeholder="https://formspree.io/f/..." />
-            </div>
-            <div class="pts-field full" style="background:#f8fafc;border:1px solid var(--pts-border);border-radius:8px;padding:12px 14px;">
-              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin:0;">
-                <input type="checkbox" id="pts-autoupdate" ${state.settings.auto_update ? 'checked' : ''} style="width:16px;height:16px;" />
-                <span>Enable automatic background updates when new PressToStatic releases arrive on GitHub</span>
-              </label>
             </div>
           </div>
 
-          <div style="margin-top:20px;display:flex;gap:12px;">
-            <button type="submit" class="pts-btn pts-btn-primary" ${state.busy ? 'disabled' : ''}>Save Settings</button>
+          <h3 style="font-size:14px;margin-top:22px;">Step 3: Plugin Updates</h3>
+          <div class="pts-field full" style="background:#f8fafc;border:1px solid var(--pts-border);border-radius:8px;padding:14px 16px;">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;margin:0;">
+              <input type="checkbox" id="pts-autoupdate" ${state.settings.auto_update ? 'checked' : ''} style="width:16px;height:16px;" />
+              <span>Enable automatic background updates when new PressToStatic versions or patches are released on GitHub</span>
+            </label>
+          </div>
+
+          <div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--pts-border);display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+            <button type="submit" class="pts-btn" ${state.busy ? 'disabled' : ''}>
+              ${state.busy ? 'Saving...' : 'Save Settings Only'}
+            </button>
+            <button type="button" id="pts-save-and-publish" class="pts-btn pts-btn-primary" ${state.busy ? 'disabled' : ''}>
+              ${state.busy ? 'Working...' : '🚀 Save & Publish Site Now'}
+            </button>
           </div>
         </form>
       `}
@@ -381,6 +438,9 @@
 
     const pubBtn = document.getElementById('pts-publish-all');
     if (pubBtn) pubBtn.addEventListener('click', publishAll);
+
+    const savePubBtn = document.getElementById('pts-save-and-publish');
+    if (savePubBtn) savePubBtn.addEventListener('click', saveAndPublish);
 
     root.querySelectorAll('[data-step]').forEach(btn => {
       btn.addEventListener('click', async () => {
