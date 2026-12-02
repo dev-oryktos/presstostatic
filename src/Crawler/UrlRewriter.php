@@ -1,6 +1,6 @@
 <?php
 /**
- * URL Rewriter, Production SEO Canonicalizer & WordPress Head Cleaner.
+ * URL Rewriter, Production SEO Canonicalizer, PageSpeed Optimizer & WordPress Head Cleaner.
  *
  * @package OpenStaticPress
  */
@@ -26,6 +26,7 @@ final class UrlRewriter {
 		$html = self::strip_wp_head_bloat( $html );
 		$html = self::rewrite_urls( $html, $site_url, $target_url );
 		$html = self::ensure_production_seo( $html, $target_url );
+		$html = self::optimize_head_performance( $html );
 
 		return $html;
 	}
@@ -66,7 +67,6 @@ final class UrlRewriter {
 		}
 		$hosts_pattern = implode( '|', array_unique( $hosts_to_match ) );
 
-		// 1. Rewrite internal URLs to root-relative paths first (keeps assets/links portable across preview & prod domains).
 		$url_regex = '/(?:https?:)?\/\/(?:' . $hosts_pattern . ')(?::\d+)?(\/[^"\'\s<>]*)?/i';
 		$rewritten = preg_replace_callback(
 			$url_regex,
@@ -80,7 +80,6 @@ final class UrlRewriter {
 			$html = $rewritten;
 		}
 
-		// Also handle JSON-escaped local URLs inside inline JSON-LD schema (e.g. http:\/\/localhost:10003\/...)
 		if ( '' !== $target_url ) {
 			$escaped_target = str_replace( '/', '\/', $target_url );
 			$escaped_regex  = '/https?:\\\/\\\/(?:' . $hosts_pattern . ')(?::\d+)?(\\\/[^"\'\s<>]*)?/i';
@@ -97,7 +96,6 @@ final class UrlRewriter {
 			}
 		}
 
-		// 2. Strip ?ver=... query strings on static asset URLs inside href/src attributes safely.
 		$attr_regex = '/\b(href|src)=(["\'])([^"\']+\.(?:css|js|png|jpg|jpeg|webp|svg|ico|woff|woff2|ttf|eot))\?[^"\']*\2/i';
 		$cleaned    = preg_replace_callback(
 			$attr_regex,
@@ -113,29 +111,70 @@ final class UrlRewriter {
 		return $html;
 	}
 
-	/**
-	 * Ensure canonical links, Open Graph URLs/Images, and Twitter Images use the full https:// production domain.
-	 */
 	public static function ensure_production_seo( string $html, string $target_url ): string {
 		$target_url = rtrim( trim( $target_url ), '/' );
-		if ( '' === $target_url ) {
-			return $html;
+
+		if ( '' !== $target_url ) {
+			$html = (string) preg_replace_callback(
+				'/<link\b([^>]*\brel=["\']canonical["\'][^>]*)>/i',
+				static function ( array $m ) use ( $target_url ): string {
+					return '<link' . preg_replace( '/\bhref=(["\'])(\/[^"\']*)\1/i', 'href=$1' . $target_url . '$2$1', $m[1] ) . '>';
+				},
+				$html
+			);
+
+			$html = (string) preg_replace_callback(
+				'/<meta\b([^>]*\b(?:property|name)=["\'](?:og:url|og:image|og:image:url|og:image:secure_url|twitter:image|twitter:image:src)["\'][^>]*)>/i',
+				static function ( array $m ) use ( $target_url ): string {
+					return '<meta' . preg_replace( '/\bcontent=(["\'])(\/[^"\']*)\1/i', 'content=$1' . $target_url . '$2$1', $m[1] ) . '>';
+				},
+				$html
+			);
 		}
 
-		// Convert root-relative canonical href="/..." to https://domain/...
-		$html = (string) preg_replace_callback(
-			'/<link\b([^>]*\brel=["\']canonical["\'][^>]*)>/i',
-			static function ( array $m ) use ( $target_url ): string {
-				return '<link' . preg_replace( '/\bhref=(["\'])(\/[^"\']*)\1/i', 'href=$1' . $target_url . '$2$1', $m[1] ) . '>';
-			},
-			$html
-		);
+		// Auto-inject <meta name="description"> if missing so Lighthouse SEO scores 100.
+		if ( ! preg_match( '/<meta\b[^>]*\bname=["\']description["\']/i', $html ) ) {
+			$desc = '';
+			if ( preg_match( '/<p\b[^>]*>(.*?)<\/p>/is', $html, $p_match ) ) {
+				$desc = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $p_match[1] ) ) );
+			}
+			if ( '' === $desc && preg_match( '/<title>(.*?)<\/title>/is', $html, $t_match ) ) {
+				$desc = trim( wp_strip_all_tags( $t_match[1] ) );
+			}
+			if ( '' !== $desc ) {
+				if ( strlen( $desc ) > 155 ) {
+					$desc = substr( $desc, 0, 152 ) . '...';
+				}
+				$meta_tag = '<meta name="description" content="' . esc_attr( $desc ) . '" />';
+				$html     = (string) preg_replace( '/<\/title>/i', "</title>\n" . $meta_tag, $html, 1 );
+			}
+		}
 
-		// Convert root-relative og:url, og:image, twitter:image content="/..." to https://domain/...
+		// Ensure a valid favicon link exists so browsers never log a 404 console error.
+		if ( ! preg_match( '/<link\b[^>]*\brel=["\'](?:shortcut )?icon["\']/i', $html ) ) {
+			$default_icon = '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%230f172a%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%277%27 fill=%27%2338bdf8%27/%3E%3C/svg%3E" type="image/svg+xml" />';
+			$html         = (string) preg_replace( '/<\/head>/i', $default_icon . "\n</head>", $html, 1 );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Make external Google Fonts stylesheets non-render-blocking to improve Mobile FCP & Speed Index.
+	 */
+	public static function optimize_head_performance( string $html ): string {
 		$html = (string) preg_replace_callback(
-			'/<meta\b([^>]*\b(?:property|name)=["\'](?:og:url|og:image|og:image:url|og:image:secure_url|twitter:image|twitter:image:src)["\'][^>]*)>/i',
-			static function ( array $m ) use ( $target_url ): string {
-				return '<meta' . preg_replace( '/\bcontent=(["\'])(\/[^"\']*)\1/i', 'content=$1' . $target_url . '$2$1', $m[1] ) . '>';
+			'/<link\b([^>]*href=["\']https:\/\/fonts\.googleapis\.com\/css2[^"\']*["\'][^>]*)>/i',
+			static function ( array $m ): string {
+				$attrs = $m[1];
+				if ( str_contains( $attrs, 'onload=' ) ) {
+					return '<link' . $attrs . '>';
+				}
+				$attrs = preg_replace( '/\bmedia=(["\'])all\1/i', 'media="print" onload="this.media=\'all\'"', $attrs );
+				if ( ! str_contains( $attrs, 'onload=' ) ) {
+					$attrs .= ' media="print" onload="this.media=\'all\'"';
+				}
+				return '<link' . $attrs . '>';
 			},
 			$html
 		);
@@ -143,9 +182,6 @@ final class UrlRewriter {
 		return $html;
 	}
 
-	/**
-	 * Rewrite XML sitemap or robots.txt URLs to the production domain.
-	 */
 	public static function rewrite_xml_or_robots( string $content, string $site_url, string $target_url = '' ): string {
 		if ( '' === $target_url ) {
 			$target_url = (string) get_option( 'osp_production_url', '' );

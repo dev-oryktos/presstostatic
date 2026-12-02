@@ -281,6 +281,7 @@ export default {
     const headers = new Headers(res.headers);
     const pathname = new URL(request.url).pathname;
 
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('X-Frame-Options', 'SAMEORIGIN');
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
