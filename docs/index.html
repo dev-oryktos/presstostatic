@@ -12,183 +12,428 @@
   <meta property="og:description" content="Export WordPress into fast static HTML or a modern Astro project with one-click deploys to GitHub Pages, Cloudflare Pages, and Netlify." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dev-oryktos.github.io/presstostatic/" />
+  <link rel="icon" type="image/png" href="logo.png" />
   <!-- Paste your Google Search Console meta verification tag right below this line -->
   <style>
     :root {
-      --bg: #0b1120;
-      --surface: #131c31;
-      --surface-alt: #1b2742;
-      --border: #263554;
-      --text: #e2e8f0;
+      --bg: #070b14;
+      --bg-grid: rgba(148, 163, 184, 0.045);
+      --surface: rgba(17, 25, 42, 0.85);
+      --surface-solid: #11192a;
+      --surface-hover: #17233b;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(56, 189, 248, 0.35);
+      --text: #cbd5e1;
       --muted: #94a3b8;
       --heading: #f8fafc;
       --accent: #38bdf8;
-      --accent-dark: #0f172a;
+      --accent-2: #818cf8;
+      --accent-dark: #070b14;
       --success: #34d399;
-      --radius: 12px;
+      --radius: 16px;
+      --radius-sm: 10px;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(56, 189, 248, 0.18), transparent 60%),
+        radial-gradient(circle at 85% 25%, rgba(129, 140, 248, 0.10), transparent 40%),
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
       color: var(--text);
       line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
     }
+
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    code, pre {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.9rem;
-    }
     code {
-      background: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86em;
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid var(--border);
-      padding: 0.15rem 0.4rem;
-      border-radius: 5px;
+      padding: 0.16rem 0.42rem;
+      border-radius: 6px;
       color: #7dd3fc;
     }
-    .container { max-width: 1040px; margin: 0 auto; padding: 0 1.5rem; }
 
-    /* Nav */
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+    /* Navbar */
     header.nav {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(11, 17, 32, 0.9);
-      backdrop-filter: blur(8px);
+      z-index: 50;
+      background: rgba(7, 11, 20, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
     .nav-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.9rem 0;
+      padding: 0.85rem 0;
       gap: 1rem;
-      flex-wrap: wrap;
     }
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.65rem;
       color: var(--heading);
       font-weight: 700;
-      font-size: 1.1rem;
+      font-size: 1.08rem;
+      letter-spacing: -0.01em;
     }
-    .brand svg { width: 28px; height: 28px; flex-shrink: 0; }
-    nav.links { display: flex; flex-wrap: wrap; gap: 1.1rem; font-size: 0.92rem; }
-    nav.links a { color: var(--muted); }
+    .brand:hover { text-decoration: none; }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+    nav.links {
+      display: flex;
+      align-items: center;
+      gap: 1.4rem;
+      font-size: 0.92rem;
+    }
+    nav.links a { color: var(--muted); transition: color 0.15s ease; }
     nav.links a:hover { color: var(--heading); text-decoration: none; }
+    .nav-cta {
+      padding: 0.45rem 0.95rem;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid var(--border-strong);
+      color: var(--accent) !important;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+    .nav-cta:hover { background: rgba(56, 189, 248, 0.22); }
 
     /* Hero */
     .hero {
-      padding: 4.5rem 0 3.5rem;
+      padding: 5.5rem 0 4.5rem;
       text-align: center;
     }
-    .badge {
-      display: inline-block;
-      background: rgba(56, 189, 248, 0.12);
-      color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      padding: 0.25rem 0.8rem;
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid var(--border-strong);
+      color: #bae6fd;
+      padding: 0.3rem 0.9rem;
       border-radius: 999px;
       font-size: 0.82rem;
       font-weight: 600;
-      margin-bottom: 1.25rem;
+      margin-bottom: 1.6rem;
+    }
+    .pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
     }
     .hero h1 {
-      font-size: clamp(2.1rem, 4.5vw, 3.2rem);
+      font-size: clamp(2.3rem, 5.2vw, 3.85rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
       color: var(--heading);
-      line-height: 1.18;
-      margin-bottom: 1rem;
+      max-width: 860px;
+      margin: 0 auto 1.35rem;
+    }
+    .gradient-text {
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
     }
     .hero p {
-      max-width: 720px;
-      margin: 0 auto 2rem;
+      max-width: 680px;
+      margin: 0 auto 2.25rem;
       color: var(--muted);
-      font-size: 1.1rem;
+      font-size: 1.12rem;
+      line-height: 1.7;
     }
-    .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.85rem; }
+    .actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.9rem;
+    }
     .btn {
-      display: inline-block;
-      padding: 0.72rem 1.4rem;
-      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.8rem 1.55rem;
+      border-radius: 10px;
       font-weight: 600;
-      font-size: 0.95rem;
+      font-size: 0.96rem;
       text-decoration: none !important;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
-    .btn-primary { background: var(--accent); color: var(--accent-dark); }
-    .btn-secondary { background: var(--surface-alt); color: var(--heading); border: 1px solid var(--border); }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: var(--accent-dark);
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.25);
+    }
+    .btn-secondary {
+      background: var(--surface-solid);
+      color: var(--heading);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--surface-hover); }
+
+    /* Stats / Targets bar */
+    .strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 1rem;
+      margin-top: 3.5rem;
+      padding: 1.35rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .stat { text-align: center; }
+    .stat strong {
+      display: block;
+      color: var(--heading);
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .stat span {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
 
     /* Sections */
-    section { padding: 3rem 0; border-top: 1px solid var(--border); }
-    section h2 {
-      font-size: 1.7rem;
-      color: var(--heading);
+    section { padding: 4.25rem 0; }
+    .section-head {
+      max-width: 680px;
+      margin-bottom: 2.25rem;
+    }
+    .eyebrow {
+      display: inline-block;
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
       margin-bottom: 0.5rem;
     }
-    .section-lead { color: var(--muted); margin-bottom: 1.75rem; max-width: 760px; }
+    section h2 {
+      font-size: clamp(1.65rem, 3vw, 2.2rem);
+      color: var(--heading);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.6rem;
+    }
+    .section-lead { color: var(--muted); font-size: 1.02rem; }
 
-    /* Grids & Cards */
+    /* Cards */
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
       gap: 1.25rem;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.4rem;
+      padding: 1.65rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
     }
-    .card h3 { color: var(--heading); font-size: 1.08rem; margin-bottom: 0.55rem; }
-    .card p, .card li { color: var(--muted); font-size: 0.95rem; }
-    .card ul, .card ol { margin-left: 1.2rem; margin-top: 0.4rem; }
-    .card li { margin-bottom: 0.35rem; }
+    .card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .icon-box {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+    .card h3 { color: var(--heading); font-size: 1.12rem; margin-bottom: 0.55rem; }
+    .card p, .card li { color: var(--muted); font-size: 0.94rem; }
+    .card ul, .card ol { margin-left: 1.15rem; margin-top: 0.5rem; }
+    .card li { margin-bottom: 0.45rem; }
 
-    /* Steps & Tables */
-    ol.steps { margin-left: 1.25rem; color: var(--text); }
-    ol.steps li { margin-bottom: 0.65rem; }
+    /* Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.25rem;
+      counter-reset: step;
+    }
+    .step-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.6rem;
+    }
+    .step-num {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-bottom: 0.9rem;
+    }
+    .step-card h3 { color: var(--heading); font-size: 1.08rem; margin-bottom: 0.45rem; }
+    .step-card p { color: var(--muted); font-size: 0.93rem; }
+
+    /* Tabs */
+    .tabs {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.6);
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 0.95rem 1.35rem;
+      font-size: 0.93rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--heading); background: rgba(255, 255, 255, 0.03); }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    .tab-panel { display: none; padding: 1.75rem; }
+    .tab-panel.active { display: block; }
+    .tab-panel h3 { color: var(--heading); font-size: 1.15rem; margin-bottom: 0.75rem; }
+    .tab-panel ol, .tab-panel ul { margin-left: 1.25rem; color: var(--text); }
+    .tab-panel li { margin-bottom: 0.6rem; font-size: 0.96rem; }
+    .code-block {
+      margin-top: 1rem;
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.15rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      overflow-x: auto;
+    }
+
+    /* Table */
     .meta-table {
       width: 100%;
       border-collapse: collapse;
       margin-top: 1rem;
-      background: var(--surface);
+      background: #0b1120;
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      border-radius: var(--radius-sm);
       overflow: hidden;
     }
     .meta-table th, .meta-table td {
       padding: 0.75rem 1rem;
       text-align: left;
       border-bottom: 1px solid var(--border);
-      font-size: 0.94rem;
+      font-size: 0.92rem;
     }
-    .meta-table th { background: var(--surface-alt); color: var(--heading); }
+    .meta-table th { background: rgba(255, 255, 255, 0.04); color: var(--heading); }
     .meta-table tr:last-child td { border-bottom: none; }
 
     /* FAQ */
+    .faq-list { max-width: 820px; }
     details {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1rem 1.25rem;
-      margin-bottom: 0.75rem;
+      border-radius: var(--radius-sm);
+      padding: 1.1rem 1.35rem;
+      margin-bottom: 0.8rem;
+      transition: border-color 0.2s ease;
     }
+    details[open] { border-color: var(--border-strong); }
     summary {
       cursor: pointer;
       color: var(--heading);
       font-weight: 600;
+      font-size: 1rem;
       list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
     }
-    details p { color: var(--muted); margin-top: 0.6rem; font-size: 0.95rem; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--accent); font-size: 1.25rem; font-weight: 400; }
+    details[open] summary::after { content: "−"; }
+    details p { color: var(--muted); margin-top: 0.7rem; font-size: 0.95rem; }
+
+    /* CTA Footer Banner */
+    .cta-box {
+      margin: 2rem 0 4rem;
+      padding: 3rem 2rem;
+      text-align: center;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(129, 140, 248, 0.12));
+      border: 1px solid var(--border-strong);
+    }
+    .cta-box h2 { color: var(--heading); font-size: 1.85rem; margin-bottom: 0.65rem; }
+    .cta-box p { color: var(--muted); max-width: 580px; margin: 0 auto 1.6rem; }
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 2.25rem 0;
+      padding: 2rem 0;
       color: var(--muted);
-      font-size: 0.9rem;
-      text-align: center;
+      font-size: 0.88rem;
+    }
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .footer-links { display: flex; gap: 1.25rem; flex-wrap: wrap; }
+    .footer-links a { color: var(--muted); }
+    .footer-links a:hover { color: var(--heading); text-decoration: none; }
+
+    @media (max-width: 720px) {
+      .hero { padding: 3.75rem 0 3rem; }
+      nav.links { gap: 0.9rem; font-size: 0.86rem; }
+      .nav-cta { display: none; }
+      .tab-btn { padding: 0.8rem 1rem; font-size: 0.86rem; }
     }
   </style>
 </head>
@@ -196,208 +441,281 @@
   <header class="nav">
     <div class="container nav-inner">
       <a class="brand" href="#top">
-        <img src="logo.png" alt="PressToStatic Logo" width="28" height="28" style="border-radius:6px;" />
+        <img src="logo.png" alt="PressToStatic Logo" width="30" height="30" />
         <span>PressToStatic</span>
       </a>
       <nav class="links">
         <a href="#features">Features</a>
-        <a href="#quickstart">Quick Start</a>
+        <a href="#workflow">How It Works</a>
         <a href="#deployment">Deployment</a>
-        <a href="#privacy">Privacy &amp; Security</a>
-        <a href="#contributing">Contributing</a>
+        <a href="#privacy">Privacy</a>
         <a href="#faq">FAQ</a>
+        <a class="nav-cta" href="https://github.com/dev-oryktos/presstostatic">GitHub ↗</a>
       </nav>
     </div>
   </header>
 
   <main id="top" class="container">
+    <!-- Hero -->
     <div class="hero">
-      <span class="badge">v1.0.0 &middot; GPL-2.0-or-later &middot; PHP 8.1+ &middot; WordPress 6.0+</span>
-      <h1>Export WordPress to Static HTML or Astro in One Click</h1>
+      <span class="pill"><span class="dot"></span> v1.0.0 · Open-Source · GPL-2.0-or-later</span>
+      <h1>Turn WordPress into <span class="gradient-text">Static HTML or Astro</span> in One Click</h1>
       <p>
-        <strong>PressToStatic</strong> is an open-source WordPress static site generator that converts your
-        dynamic WordPress website into blazing-fast static HTML or a modern <strong>Astro project</strong>,
-        complete with local search indexing, async webhook forms, and direct publishing to
-        <strong>GitHub Pages</strong>, <strong>Cloudflare Pages</strong>, and <strong>Netlify</strong>.
+        <strong>PressToStatic</strong> exports your dynamic WordPress site into blazing-fast static HTML
+        or a structured <strong>Astro project</strong>—with local search indexing, async webhook forms,
+        and direct cloud deploys to GitHub Pages, Cloudflare Pages, and Netlify.
       </p>
       <div class="actions">
-        <a class="btn btn-primary" href="https://github.com/dev-oryktos/presstostatic">View on GitHub</a>
+        <a class="btn btn-primary" href="https://github.com/dev-oryktos/presstostatic">View Repository on GitHub</a>
         <a class="btn btn-secondary" href="https://github.com/dev-oryktos/presstostatic/releases">Download Latest Release</a>
+      </div>
+
+      <div class="strip">
+        <div class="stat">
+          <strong>HTML & Astro</strong>
+          <span>Dual Export Formats</span>
+        </div>
+        <div class="stat">
+          <strong>Zero Telemetry</strong>
+          <span>100% Local Processing</span>
+        </div>
+        <div class="stat">
+          <strong>PHP 8.1+ / WP 6.0+</strong>
+          <span>Tested up to WP 6.5</span>
+        </div>
+        <div class="stat">
+          <strong>3 Cloud Targets</strong>
+          <span>GitHub, Cloudflare, Netlify</span>
+        </div>
       </div>
     </div>
 
+    <!-- Features -->
     <section id="features">
-      <h2>Key Features</h2>
-      <p class="section-lead">Everything you need to run WordPress locally as a headless CMS and ship zero-server static builds.</p>
+      <div class="section-head">
+        <span class="eyebrow">Features</span>
+        <h2>Built for speed, security, and zero-server hosting</h2>
+        <p class="section-lead">Use WordPress as your authoring environment and ship clean, attack-surface-free static builds straight to modern edge networks.</p>
+      </div>
       <div class="grid">
         <div class="card">
+          <div class="icon-box">⚡</div>
           <h3>Dual Export Formats</h3>
           <ul>
-            <li><strong>Static HTML:</strong> Clean, self-contained HTML files with rewritten internal URLs, stripped WP head bloat, and bundled assets.</li>
-            <li><strong>Astro Project Export:</strong> Structured Astro project (<code>package.json</code>, <code>astro.config.mjs</code>, <code>src/layouts/BaseLayout.astro</code>, <code>src/pages/**/*.astro</code>, and <code>public/</code>).</li>
+            <li><strong>Static HTML:</strong> Self-contained HTML with rewritten internal URLs, stripped WP head bloat, and bundled assets.</li>
+            <li><strong>Astro Export:</strong> Ready-to-build Astro project with <code>package.json</code>, <code>astro.config.mjs</code>, layouts, pages, and <code>public/</code>.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>Incremental URL Crawler</h3>
+          <div class="icon-box">↻</div>
+          <h3>Incremental Crawler</h3>
           <ul>
-            <li>Batch crawling powered by Action Scheduler with SHA-256 deduplication.</li>
-            <li>Strict internal host validation that filters out external domains, <code>/wp-json</code>, <code>/xmlrpc.php</code>, <code>/wp-admin</code>, and anchor/mailto/tel links.</li>
+            <li>Action Scheduler batch crawling with SHA-256 deduplication.</li>
+            <li>Strict host validation filters out external domains, <code>/wp-json</code>, <code>/xmlrpc.php</code>, <code>/wp-admin</code>, and anchor/mailto/tel links.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>Built-in Search &amp; Forms</h3>
+          <div class="icon-box">⌕</div>
+          <h3>Search & Async Forms</h3>
           <ul>
-            <li>Generates <code>search-index.json</code> during export for client-side search (Fuse.js / Pagefind).</li>
-            <li>Async JavaScript form handler that forwards submissions to webhooks such as Formspree.</li>
+            <li>Generates <code>search-index.json</code> during export for Fuse.js or Pagefind search.</li>
+            <li>Lightweight JS form handler forwards submissions asynchronously to webhooks like Formspree.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>One-Click Cloud Deployments</h3>
+          <div class="icon-box">↑</div>
+          <h3>One-Click Deploys</h3>
           <ul>
             <li><strong>ZIP Export:</strong> Direct archive download.</li>
-            <li><strong>GitHub Pages:</strong> Atomic commits via GitHub Trees API.</li>
-            <li><strong>Cloudflare Pages &amp; Netlify:</strong> Direct ZIP uploads via official APIs.</li>
+            <li><strong>GitHub Pages:</strong> Atomic tree commits via GitHub Trees API.</li>
+            <li><strong>Cloudflare & Netlify:</strong> Direct ZIP uploads via official APIs.</li>
           </ul>
         </div>
       </div>
     </section>
 
-    <section id="quickstart">
-      <h2>System Requirements &amp; Quick Start</h2>
-      <p class="section-lead">Requires <strong>PHP 8.1+</strong> (with <code>ZipArchive</code>, <code>DOMDocument</code>, and <code>curl</code>), <strong>WordPress 6.0+</strong> (tested up to 6.5), and <strong>Node.js 18+</strong> only if building the admin UI from source.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Installation</h3>
-          <ol class="steps">
-            <li>Download the latest release ZIP or clone into <code>wp-content/plugins/presstostatic/</code>.</li>
-            <li>Run <code>composer install</code> inside the plugin directory (installs Action Scheduler).</li>
-            <li>Activate <strong>PressToStatic</strong> from the WordPress <strong>Plugins</strong> screen.</li>
-            <li>Open <strong>Static Press</strong> in your WordPress admin menu.</li>
-          </ol>
+    <!-- Quick Start / Workflow -->
+    <section id="workflow">
+      <div class="section-head">
+        <span class="eyebrow">How It Works</span>
+        <h2>From dynamic WordPress to live static site</h2>
+        <p class="section-lead">Requires PHP 8.1+ (<code>ZipArchive</code>, <code>DOMDocument</code>, <code>curl</code>), WordPress 6.0+, and Node.js 18+ only when building the admin UI from source.</p>
+      </div>
+      <div class="steps-grid">
+        <div class="step-card">
+          <span class="step-num">Step 1</span>
+          <h3>Install & Activate</h3>
+          <p>Place the plugin in <code>wp-content/plugins/presstostatic/</code>, run <code>composer install</code>, activate it, and open <strong>Static Press</strong> in WP Admin.</p>
         </div>
-        <div class="card">
-          <h3>3-Step Export Workflow</h3>
-          <ol class="steps">
-            <li><strong>Discover &amp; Queue URLs:</strong> Crawl your WordPress site and queue internal pages.</li>
-            <li><strong>Run Static Export &amp; Build Assets:</strong> Generate static HTML or Astro output and <code>search-index.json</code>.</li>
-            <li><strong>Deploy Static Site:</strong> Push directly to GitHub, Cloudflare Pages, Netlify, or download the ZIP archive.</li>
-          </ol>
+        <div class="step-card">
+          <span class="step-num">Step 2</span>
+          <h3>Discover & Queue URLs</h3>
+          <p>Click <strong>1. Discover & Queue URLs</strong> to crawl your internal posts, pages, and custom post types into the queue.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">Step 3</span>
+          <h3>Export & Build Assets</h3>
+          <p>Click <strong>2. Run Static Export & Build Assets</strong> to generate clean Static HTML or an Astro project plus <code>search-index.json</code>.</p>
+        </div>
+        <div class="step-card">
+          <span class="step-num">Step 4</span>
+          <h3>Deploy Static Site</h3>
+          <p>Click <strong>3. Deploy Static Site</strong> to push straight to GitHub Pages, Cloudflare Pages, Netlify, or download a ZIP.</p>
         </div>
       </div>
     </section>
 
+    <!-- Deployment Tabs -->
     <section id="deployment">
-      <h2>Deployment &amp; CI/CD Guide</h2>
-      <p class="section-lead">Follow these steps to obtain credentials and configure automated builds for your preferred static host.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>1. GitHub Pages / Repository Push</h3>
+      <div class="section-head">
+        <span class="eyebrow">Deployment & CI/CD</span>
+        <h2>Connect your favorite static host</h2>
+        <p class="section-lead">Choose a deployment target below to see the exact credentials and setup steps.</p>
+      </div>
+
+      <div class="tabs">
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn active" data-tab="github" role="tab" aria-selected="true">GitHub Pages</button>
+          <button class="tab-btn" data-tab="cloudflare" role="tab" aria-selected="false">Cloudflare Pages</button>
+          <button class="tab-btn" data-tab="netlify" role="tab" aria-selected="false">Netlify</button>
+          <button class="tab-btn" data-tab="astro" role="tab" aria-selected="false">Astro CI/CD</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-github">
+          <h3>GitHub Pages / Repository Push</h3>
           <ol>
-            <li>Create a repository at <a href="https://github.com/new">github.com/new</a> and enter it as <code>owner/repo</code> in settings.</li>
-            <li>Open <a href="https://github.com/settings/tokens?type=beta">GitHub Fine-Grained Tokens</a>, select your repository under <strong>Repository access</strong>, and set <strong>Contents</strong> to <strong>Read and write</strong>.</li>
+            <li>Create a public or private repository at <a href="https://github.com/new">github.com/new</a> and enter it as <code>owner/repo</code> in settings.</li>
+            <li>Go to <a href="https://github.com/settings/tokens?type=beta">GitHub Fine-Grained Tokens</a> and click <strong>Generate new token</strong>.</li>
+            <li>Under <strong>Repository access</strong>, select your target repo and set <strong>Contents</strong> permission to <strong>Read and write</strong>.</li>
             <li>Paste the generated token into PressToStatic settings.</li>
           </ol>
         </div>
-        <div class="card">
-          <h3>2. Cloudflare Pages</h3>
+
+        <div class="tab-panel" id="tab-cloudflare">
+          <h3>Cloudflare Pages</h3>
           <ol>
-            <li>Copy your 32-character <strong>Account ID</strong> from the <a href="https://dash.cloudflare.com/">Cloudflare Dashboard</a>.</li>
-            <li>Choose a unique project name (forms <code>*.pages.dev</code>).</li>
-            <li>Create a token at <a href="https://dash.cloudflare.com/profile/api-tokens">Cloudflare API Tokens</a> with <strong>Cloudflare Pages: Edit</strong> permission.</li>
+            <li>Log in to the <a href="https://dash.cloudflare.com/">Cloudflare Dashboard</a> and copy your 32-character <strong>Account ID</strong>.</li>
+            <li>Choose a unique project name (forms your <code>*.pages.dev</code> URL).</li>
+            <li>Open <a href="https://dash.cloudflare.com/profile/api-tokens">Cloudflare API Tokens</a>, create a token with <strong>Cloudflare Pages: Edit</strong> permission scoped to your account, and paste it into PressToStatic.</li>
           </ol>
         </div>
-        <div class="card">
-          <h3>3. Netlify</h3>
+
+        <div class="tab-panel" id="tab-netlify">
+          <h3>Netlify</h3>
           <ol>
-            <li>Open your site in the <a href="https://app.netlify.com/">Netlify Dashboard</a> → <strong>Site configuration &gt; General &gt; Site information</strong> and copy the <strong>API ID</strong> (Site ID).</li>
-            <li>Generate a Personal Access Token in <a href="https://app.netlify.com/user/applications#personal-access-tokens">Netlify User Applications</a>.</li>
-            <li>Paste both values into PressToStatic settings.</li>
+            <li>Select your site in the <a href="https://app.netlify.com/">Netlify Dashboard</a> → <strong>Site configuration > General > Site information</strong> and copy the <strong>API ID</strong> (Site ID).</li>
+            <li>Go to <a href="https://app.netlify.com/user/applications#personal-access-tokens">Netlify User Applications</a> and create a <strong>New access token</strong>.</li>
+            <li>Paste both your Site ID and Personal Access Token into PressToStatic settings.</li>
           </ol>
         </div>
-        <div class="card">
-          <h3>4. Astro Project CI/CD Builds</h3>
-          <p>When using <strong>Astro Project Export</strong>, pushed repositories include <code>package.json</code>, <code>astro.config.mjs</code>, <code>src/layouts/BaseLayout.astro</code>, <code>src/pages/**/*.astro</code> (using <code>set:html</code>), and <code>public/</code> assets.</p>
-          <ul>
-            <li><strong>Build Command:</strong> <code>npm run build</code> (or <code>npx astro build</code>)</li>
-            <li><strong>Publish Directory:</strong> <code>dist</code></li>
-          </ul>
+
+        <div class="tab-panel" id="tab-astro">
+          <h3>Astro Project Export & CI/CD Builds</h3>
+          <p style="color: var(--muted); margin-bottom: 0.75rem;">
+            PressToStatic exports a complete Astro project containing <code>package.json</code>, <code>astro.config.mjs</code>,
+            <code>src/layouts/BaseLayout.astro</code>, <code>src/pages/**/*.astro</code> (with <code>set:html</code>), and <code>public/</code> assets including <code>search-index.json</code>.
+          </p>
+          <div class="code-block">
+            Build Command:     npm run build   (or npx astro build)<br />
+            Publish Directory: dist
+          </div>
         </div>
       </div>
     </section>
 
+    <!-- Privacy, Security & Contributing -->
     <section id="privacy">
-      <h2>Privacy Policy &amp; Security</h2>
-      <div class="grid">
+      <div class="section-head">
+        <span class="eyebrow">Trust & Community</span>
+        <h2>Private by design. Open to contributors.</h2>
+      </div>
+      <div class="grid-2">
         <div class="card">
-          <h3>Data Sovereignty &amp; Local Processing</h3>
+          <h3>Privacy Policy & Data Sovereignty</h3>
           <ul>
-            <li><strong>Local Execution:</strong> Crawling, DOM parsing, URL rewriting, static generation, and ZIP archiving run locally on your WordPress server.</li>
-            <li><strong>Credential Storage:</strong> API tokens and webhook URLs are stored in your WordPress database (<code>wp_options</code>) and are only transmitted when you trigger a deployment.</li>
-            <li><strong>External APIs:</strong> Connects only to <code>api.github.com</code>, <code>api.cloudflare.com</code>, <code>api.netlify.com</code>, or your configured form webhook.</li>
+            <li><strong>100% Local Execution:</strong> Crawling, DOM parsing, URL rewriting, static generation, and ZIP archiving run directly on your WordPress server.</li>
+            <li><strong>Secure Credential Storage:</strong> API tokens and webhooks are stored in <code>wp_options</code> and sent only to <code>api.github.com</code>, <code>api.cloudflare.com</code>, <code>api.netlify.com</code>, or your configured form webhook when you trigger a deploy.</li>
             <li><strong>Zero Telemetry:</strong> No tracking scripts, telemetry collection, ad networks, or external analytics.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>Security Policy</h3>
-          <p>If you discover a security vulnerability, please report it responsibly by opening a <a href="https://github.com/dev-oryktos/presstostatic/security/advisories">GitHub Security Advisory</a> or contacting the maintainers directly.</p>
+          <h3>Security & Contributing</h3>
+          <p>Report vulnerabilities responsibly via a <a href="https://github.com/dev-oryktos/presstostatic/security/advisories">GitHub Security Advisory</a>.</p>
           <table class="meta-table">
             <thead>
-              <tr><th>Version</th><th>Supported</th></tr>
+              <tr><th>Version</th><th>Supported</th><th>Standards</th></tr>
             </thead>
             <tbody>
-              <tr><td>1.x</td><td style="color: var(--success); font-weight: 600;">&#10003; Yes</td></tr>
+              <tr>
+                <td>1.x</td>
+                <td style="color: var(--success); font-weight: 600;">✓ Active</td>
+                <td>PHP 8.1+ (<code>strict_types=1</code>), PSR-4</td>
+              </tr>
             </tbody>
           </table>
+          <p style="margin-top: 0.9rem;">Dev setup: <code>composer install</code>, <code>npm install</code>, <code>npm run build</code>, and verify PHP changes with <code>php -l <file></code>.</p>
         </div>
       </div>
     </section>
 
-    <section id="contributing">
-      <h2>Contributing</h2>
-      <p class="section-lead">Bug reports, pull requests, and feature suggestions are welcome on <a href="https://github.com/dev-oryktos/presstostatic">GitHub</a>.</p>
-      <div class="grid">
-        <div class="card">
-          <h3>Development Setup</h3>
-          <ol>
-            <li>Clone into <code>wp-content/plugins/presstostatic/</code>.</li>
-            <li>Run <code>composer install</code> for PHP dependencies.</li>
-            <li>Run <code>npm install</code> for Node dependencies.</li>
-            <li>Run <code>npm run build</code> to compile admin React UI assets.</li>
-          </ol>
-        </div>
-        <div class="card">
-          <h3>Coding Standards</h3>
-          <ul>
-            <li><strong>PHP:</strong> PHP 8.1+ with <code>declare(strict_types=1);</code> and PSR-4 namespace (<code>OpenPressToStatic\</code>).</li>
-            <li><strong>JavaScript:</strong> ES6+ modules compiled via <code>@wordpress/scripts</code>.</li>
-            <li><strong>Security:</strong> Escape outputs (<code>esc_html</code>, <code>esc_url</code>) and sanitize inputs (<code>sanitize_text_field</code>).</li>
-            <li><strong>Verification:</strong> Run <code>php -l &lt;file&gt;</code> on all PHP changes before committing.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
+    <!-- FAQ -->
     <section id="faq">
-      <h2>Frequently Asked Questions</h2>
-      <details open>
-        <summary>Does PressToStatic support custom post types?</summary>
-        <p>Yes. The crawler automatically discovers internal links across your site, including posts, pages, and custom post types.</p>
-      </details>
-      <details>
-        <summary>Where are my API credentials stored?</summary>
-        <p>API tokens and deployment settings are stored securely in your WordPress database (<code>wp_options</code>) and are only sent when you explicitly run a deployment.</p>
-      </details>
-      <details>
-        <summary>What license is PressToStatic released under?</summary>
-        <p>PressToStatic is free and open-source software licensed under <a href="https://www.gnu.org/licenses/gpl-2.0.html">GPL-2.0-or-later</a>.</p>
-      </details>
+      <div class="section-head">
+        <span class="eyebrow">FAQ</span>
+        <h2>Frequently Asked Questions</h2>
+      </div>
+      <div class="faq-list">
+        <details open>
+          <summary>Does PressToStatic support custom post types?</summary>
+          <p>Yes. The crawler automatically discovers internal links across your site, including posts, pages, and custom post types.</p>
+        </details>
+        <details>
+          <summary>Where are my API credentials stored?</summary>
+          <p>API tokens and deployment settings are stored securely in your WordPress database (<code>wp_options</code>) and are only transmitted when you explicitly trigger a deployment.</p>
+        </details>
+        <details>
+          <summary>What license is PressToStatic released under?</summary>
+          <p>PressToStatic is free and open-source software licensed under <a href="https://www.gnu.org/licenses/gpl-2.0.html">GPL-2.0-or-later</a>.</p>
+        </details>
+      </div>
     </section>
+
+    <div class="cta-box">
+      <h2>Ready to go static?</h2>
+      <p>Clone the repository, explore the source code, or contribute on GitHub.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/dev-oryktos/presstostatic">Star on GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/dev-oryktos/presstostatic/blob/main/CONTRIBUTING.md">Contributing Guide</a>
+      </div>
+    </div>
   </main>
 
   <footer>
-    <div class="container">
-      <p><strong>PressToStatic</strong> &middot; Licensed under GPL-2.0-or-later &middot; <a href="https://github.com/dev-oryktos/presstostatic">GitHub Repository</a></p>
+    <div class="container footer-inner">
+      <span><strong>PressToStatic</strong> · GPL-2.0-or-later</span>
+      <div class="footer-links">
+        <a href="https://github.com/dev-oryktos/presstostatic">Repository</a>
+        <a href="https://github.com/dev-oryktos/presstostatic/blob/main/DEPLOYMENT_GUIDE.md">Deployment Guide</a>
+        <a href="https://github.com/dev-oryktos/presstostatic/blob/main/PRIVACY.md">Privacy</a>
+        <a href="https://github.com/dev-oryktos/presstostatic/blob/main/SECURITY.md">Security</a>
+      </div>
     </div>
   </footer>
+
+  <script>
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('active');
+          b.setAttribute('aria-selected', 'false');
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        btn.setAttribute('aria-selected', 'true');
+        document.getElementById('tab-' + target).classList.add('active');
+      });
+    });
+  </script>
 </body>
 </html>
