@@ -16,3 +16,7 @@ progress.md
 instructions.md
 .antigravity/
 .opencode/
+
+# Dependencies
+node_modules/
+vendor/
