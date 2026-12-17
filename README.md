@@ -75,14 +75,23 @@ Click **2. Run Static Export & Build Assets** followed by **3. Deploy Static Sit
 
 ---
 
-
----
-
 ## Screenshots
 
 <!-- Drop your admin UI screenshots into assets/screenshots/ and uncomment below -->
 <!-- ![Static Press Admin Dashboard](assets/screenshots/dashboard.png) -->
 <!-- ![Deployment & Export Settings](assets/screenshots/settings.png) -->
+
+---
+
+## Disclaimer of Warranties & Limitation of Liability
+
+**PressToStatic** is free, open-source software provided **"AS IS"**, without warranty of any kind, express or implied, including but not limited to merchantability, fitness for a particular purpose, or non-infringement (see Sections 11 and 12 of the GPL-2.0-or-later license in `LICENSE`).
+
+By installing, modifying, or using this plugin, you acknowledge and agree that:
+
+- **No Liability for Damages:** The authors, maintainers, and contributors shall not be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including data loss, downtime, revenue loss, or compromised websites) arising out of the use or inability to use this software.
+- **Security & Third-Party Risks:** You are solely responsible for securing your WordPress environment, hosting infrastructure, API tokens, and deployed static sites—including against vulnerabilities, misconfigurations, unauthorized access, or exploits discovered manually or with automated/AI-assisted tools.
+- **Use at Your Own Risk:** Always test exports and deployments on a staging environment and maintain independent backups before using on a production site.
 
 ---
 
