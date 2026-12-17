@@ -1,4 +1,21 @@
-# PressToStatic
+<p align="center">
+  <img src="assets/logo.png" alt="PressToStatic Logo" width="96" />
+</p>
+
+<h1 align="center">PressToStatic</h1>
+
+<p align="center">
+  <a href="https://dev-oryktos.github.io/presstostatic/"><strong>Documentation Site</strong></a> ·
+  <a href="https://github.com/dev-oryktos/presstostatic/releases">Latest Release</a> ·
+  <a href="https://github.com/dev-oryktos/presstostatic/issues">Report Bug</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/github/v/release/dev-oryktos/presstostatic?color=38bdf8" alt="Release" />
+  <img src="https://img.shields.io/badge/PHP-8.1%2B-777BB4" alt="PHP 8.1+" />
+  <img src="https://img.shields.io/badge/WordPress-6.0%2B-21759B" alt="WordPress 6.0+" />
+  <img src="https://img.shields.io/github/license/dev-oryktos/presstostatic" alt="License" />
+</p>
 
 **PressToStatic** is a 100% open-source WordPress static site generator that exports your WordPress blog or website into pure, blazing-fast static HTML or a modern **Astro project**, complete with local search indexing (`search-index.json`), async form forwarding, and one-click direct publishing to **GitHub Pages**, **Cloudflare Pages**, or **Netlify**.
 
@@ -55,6 +72,17 @@ Scroll down to **Deployment & Feature Settings** and choose your export format a
 
 ### 3. Run Export & Deploy
 Click **2. Run Static Export & Build Assets** followed by **3. Deploy Static Site**.
+
+---
+
+
+---
+
+## Screenshots
+
+<!-- Drop your admin UI screenshots into assets/screenshots/ and uncomment below -->
+<!-- ![Static Press Admin Dashboard](assets/screenshots/dashboard.png) -->
+<!-- ![Deployment & Export Settings](assets/screenshots/settings.png) -->
 
 ---
 
