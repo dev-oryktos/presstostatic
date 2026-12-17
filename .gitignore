@@ -6,3 +6,11 @@ opencode.json
 scripts/gemini-guard-proxy.mjs
 run-agent.sh
 auto-build.sh
+
+# AI Agents, Rules & Internal Progress Files
+AGENTS.md
+CLAUDE.md
+PROGRESS_LEDGER.md
+opencode.md
+progress.md
+instructions.md
